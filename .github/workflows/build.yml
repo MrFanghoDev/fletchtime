@@ -199,20 +199,6 @@ jobs:
           pwd
           ls -R dist
 
-      - name: Vérifier la disposition de l'archive (exécutable + _internal/ seulement)
-        shell: bash
-        run: |
-          cd dist/FletchTime
-          echo "Racine : $(ls -A | tr '\n' ' ')"
-          extra=$(ls -A | grep -v -E '^(FletchTime|FletchTime\.exe|_internal)$' || true)
-          if [ -n "$extra" ]; then
-            echo "ÉCHEC : fichiers inattendus à la racine (layout à plat ?) :"
-            echo "$extra"
-            exit 1
-          fi
-          test -f _internal/web/index.html || { echo "ÉCHEC : _internal/web/index.html introuvable"; exit 1; }
-          echo "OK -- disposition conforme."
-
       - name: Test de fumée -- l'exécutable démarre et sert la vraie page d'accueil (Linux)
         if: runner.os != 'Windows'
         shell: bash
@@ -253,6 +239,30 @@ jobs:
             exit 1
           }
           Write-Host "OK -- la page d'accueil répond correctement."
+
+      - name: Retirer ce que le test de fumée a créé à côté de l'exécutable
+        shell: bash
+        run: |
+          # Le test de fumée a lancé l'exécutable dans dist/ : config/, logs/ et
+          # web/assets/ viennent d'être créés au « premier lancement ». Ils ne
+          # doivent pas partir dans l'archive (un journal de CI, des dossiers
+          # vides) -- le club les recrée au sien.
+          cd dist/FletchTime
+          rm -rf config logs web
+
+      - name: Vérifier la disposition de l'archive (exécutable + _internal/ seulement)
+        shell: bash
+        run: |
+          cd dist/FletchTime
+          echo "Racine : $(ls -A | tr '\n' ' ')"
+          extra=$(ls -A | grep -v -E '^(FletchTime|FletchTime\.exe|_internal)$' || true)
+          if [ -n "$extra" ]; then
+            echo "ÉCHEC : fichiers inattendus à la racine (layout à plat ?) :"
+            echo "$extra"
+            exit 1
+          fi
+          test -f _internal/web/index.html || { echo "ÉCHEC : _internal/web/index.html introuvable"; exit 1; }
+          echo "OK -- disposition conforme."
 
       - name: Créer l'archive Windows
         if: runner.os == 'Windows'
