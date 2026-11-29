@@ -53,17 +53,17 @@ python run_server.py       # raccourci équivalent à `python -m fletchtime`
 ### 2. Exécutable autoporteur (Windows / Linux) -- PC dédié, sans Python
 
 Télécharge `FletchTime-<version>-windows.zip` ou
-`FletchTime-<version>-linux.tar.gz` (ex. `FletchTime-v0.1.1-windows.zip`)
+`FletchTime-<version>-linux.tar.gz` (ex. `FletchTime-v0.4.1-windows.zip`)
 depuis les [Releases GitHub](https://github.com/MrFanghoDev/fletchtime/releases),
 décompresse, lance `FletchTime.exe` (Windows) ou `./FletchTime` (Linux).
-Aucune installation de Python nécessaire. L'archive ne contient que
-l'exécutable et un dossier `_internal/` (le programme lui-même : ne pas y
-toucher). Les dossiers `config/`, `web/assets/...` et `logs/` sont créés
+Aucune installation de Python nécessaire. Depuis la v0.4.1, l'archive ne
+contient que l'exécutable et un dossier `_internal/` (le programme
+lui-même : ne pas y toucher). Les dossiers `config/`, `web/assets/...` et `logs/` sont créés
 automatiquement à côté de l'exécutable au premier lancement s'ils manquent :
 c'est là que le club met ses réglages, son logo et ses sons.
 
 **Mise à jour** : décompresse la nouvelle version dans un dossier neuf, puis
-recopie-y `config/` et `web/assets/` de l'ancienne. (Jusqu'à la v0.4.0,
+recopie-y `config/` et `web/assets/` de l'ancienne. (Avant la v0.4.1,
 l'archive posait tous les fichiers du programme à plat à côté de
 l'exécutable : en décompressant par-dessus une ancienne installation, les
 anciens fichiers restent en place sans gêner, mais un dossier neuf est plus
