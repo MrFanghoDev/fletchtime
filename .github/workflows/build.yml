@@ -108,6 +108,13 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          # La version de développement vient du nombre de commits depuis le
+          # dernier tag, pas du contenu : un lancement manuel sur une branche
+          # puis la fusion (sans commit de fusion) recalculent le même
+          # numéro, et TestPyPI refuse de le réécraser (« File already
+          # exists »). Réservé à TestPyPI : sur le vrai PyPI, un doublon
+          # doit rester une erreur visible.
+          skip-existing: true
 
   publish-pypi:
     needs: build-package
