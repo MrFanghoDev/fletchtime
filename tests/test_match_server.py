@@ -429,6 +429,87 @@ class TestMatchServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bornes["units"], [1, 2])
         self.assertEqual(bornes["max_end"], 6)
 
+    # -- Annuler (undo / undo_result) -------------------------------------------
+
+    @staticmethod
+    def _undo_replies(client: FakeWebSocket) -> list[dict]:
+        return [
+            parsed
+            for parsed in (json.loads(raw) for raw in client.sent)
+            if parsed.get("type") == "undo_result"
+        ]
+
+    async def _undo(self) -> dict:
+        avant = len(self._undo_replies(self.control))
+        await self.server.handle_command(json.dumps({"action": "undo"}), websocket=self.control)
+        reponses = self._undo_replies(self.control)
+        self.assertEqual(len(reponses), avant + 1, "exactement une réponse par undo")
+        return reponses[-1]
+
+    async def test_annuler_un_next_rend_le_chrono_de_l_appui(self) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        await self.server.handle_command(json.dumps({"action": "next"}))  # prépa -> tir
+        self.server.engine.tick(20)
+        avant = {
+            "phase": self.server.engine.current_state.phase.value,
+            "time_left": self.server.engine.current_state.time_left,
+        }
+        self.assertEqual(avant["time_left"], 220)  # pas 240 : le moteur a bien avancé
+        await self.server.handle_command(json.dumps({"action": "next"}))  # appui maladroit
+        self.server.engine.tick(15)  # le temps passe avant qu'on s'en aperçoive
+        reponse = await self._undo()
+        self.assertTrue(reponse["ok"])
+        self.assertEqual(reponse["action"], "next")
+        apres = self.display.last_state()
+        self.assertEqual(apres["phase"], avant["phase"])
+        self.assertEqual(apres["time_left"], avant["time_left"])  # rien n'est déduit
+
+    async def test_l_etat_diffuse_annonce_ce_qu_annuler_defait(self) -> None:
+        self.assertIsNone(json.loads(self.control.sent[-1]).get("undo_action", "absent"))
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        self.assertIsNone(json.loads(self.control.sent[-1])["undo_action"])
+        await self.server.handle_command(json.dumps({"action": "next"}))
+        self.assertEqual(json.loads(self.control.sent[-1])["undo_action"], "next")
+        await self._undo()
+        self.assertIsNone(json.loads(self.control.sent[-1])["undo_action"])
+
+    async def test_rien_a_annuler_repond_rien_sans_toucher_au_match(self) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        avant = self.display.last_state()
+        reponse = await self._undo()
+        self.assertFalse(reponse["ok"])
+        self.assertEqual(reponse["reason"], "nothing")
+        self.assertEqual(self.display.last_state(), avant)
+
+    async def test_annuler_sans_match_repond_aucun_match(self) -> None:
+        reponse = await self._undo()
+        self.assertFalse(reponse["ok"])
+        self.assertEqual(reponse["reason"], "no_match")
+
+    async def test_la_reponse_d_annuler_n_est_envoyee_qu_a_l_emetteur(self) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        await self.server.handle_command(json.dumps({"action": "next"}))
+        await self._undo()
+        self.assertEqual(self._undo_replies(self.display), [])
+
+    async def test_annuler_un_arret_remet_aussi_l_instantane_de_reprise_apres_plantage(
+        self,
+    ) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        await self.server.handle_command(json.dumps({"action": "stop"}))
+        self.assertIsNone(config_store.load_match_snapshot())  # match fini : instantané effacé
+        await self._undo()
+        self.assertFalse(self.display.last_state()["finished"])
+        self.assertIsNotNone(config_store.load_match_snapshot())  # match de nouveau en cours
+
+    async def test_un_nouveau_match_repart_sans_historique(self) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        await self.server.handle_command(json.dumps({"action": "next"}))
+        await self.server.handle_command(json.dumps({"action": "stop"}))
+        await self.server.handle_command(json.dumps({"action": "start_flint"}))
+        reponse = await self._undo()
+        self.assertEqual(reponse["reason"], "nothing")  # on ne revient pas dans l'ancien match
+
 
 class TestMatchServerLaneTracking(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
@@ -1017,6 +1098,15 @@ class TestMatchServerAuth(unittest.IsolatedAsyncioTestCase):
             )
         )
         await self.server.handle_command(json.dumps({"action": "start_indoor"}), self.control)
+        self.assertEqual(self._last()["type"], "auth_required")
+
+    async def test_undo_est_protege_par_mot_de_passe(self) -> None:
+        await self.server.handle_command(json.dumps({"action": "start_indoor"}))
+        await self.server.handle_command(
+            json.dumps({"action": "save_config", "mode": "auth", "values": {"password": "secret"}}),
+            self.control,
+        )
+        await self.server.handle_command(json.dumps({"action": "undo"}), self.control)
         self.assertEqual(self._last()["type"], "auth_required")
 
     async def test_auth_required_flag_becomes_true_once_password_is_set(self) -> None:

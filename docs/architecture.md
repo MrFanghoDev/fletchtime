@@ -435,19 +435,23 @@ page) ; « ← Contrôle » y ramène. Aucun serveur ni protocole nouveau : elle
 au même WebSocket, avec les mêmes commandes, et réutilise `i18n.js`, `theme.js`
 et la palette (le test de dérive de thème la couvre).
 
-- **Huit commandes, rien d'autre** : `start_indoor`, `start_flint`, `next`,
-  `pause`, `play`, `stop`, `emergency`, `resume` -- pas de `goto`, de message ni
-  de réglage (voir le poste de contrôle). Un test vérifie que cette liste est
+- **Neuf commandes, rien d'autre** : `start_indoor`, `start_flint`, `next`,
+  `pause`, `play`, `stop`, `undo`, `emergency`, `resume` -- pas de `goto`, de
+  message ni de réglage (voir le poste de contrôle). Un test vérifie que cette liste est
   exacte et que chaque commande est dans `PROTECTED_ACTIONS` (donc couverte par
   le mot de passe quand il est configuré).
-- **Aucune confirmation, par décision** : un appui agit tout de suite. Attention,
-  `next()` avance d'une étape **quel que soit l'état**, tir en cours compris
-  (voir `MatchEngine.next`) : un appui involontaire sur Next pendant une volée la
-  coupe.
+- **Appui long optionnel, annulable** (issue #22, voir la section « Sécurité des
+  appuis et Annuler » plus bas). Sans la sécurité, un appui agit tout de suite :
+  attention, `next()` avance d'une étape **quel que soit l'état**, tir en cours
+  compris (voir `MatchEngine.next`) -- un appui involontaire sur Next pendant une
+  volée la coupe, d'où Annuler.
 - **Positions fixes** : chaque bouton garde sa place et est grisé quand il ne
   s'applique pas (mêmes règles d'activation que le poste de contrôle), pour qu'on
   le retrouve sans regarder. Portrait : démarrer, Next (le plus grand),
-  pause/reprendre, arrêt, urgence/reprise ; paysage : grille 4×3.
+  pause/reprendre, arrêt/annuler, urgence/reprise ; paysage : grille 4×3.
+  Annuler est à côté d'Arrêt, loin de Next. **Droitier / gaucher** : la grille
+  gauchère est le miroir exact de la droitière (chaque rangée inversée, les
+  deux orientations) ; un test le vérifie.
 - **Une ligne d'état** (série · volée · relais · phase) pour confirmer que la
   télécommande voit le même match. Un match terminé affiche seulement « Terminé »
   (le moteur renvoie alors volée 0/0).
@@ -459,6 +463,51 @@ et la palette (le test de dérive de thème la couvre).
 - **Plein écran** par l'API Fullscreen (icône SVG, pas un glyphe de police ; bouton
   masqué si l'API manque, par exemple sur iPhone -- non vérifié sur ce matériel)
   et écran maintenu allumé (Wake Lock). Aucun son (les écrans de tir ont les leurs).
+
+## Sécurité des appuis et Annuler (issue #22)
+
+Retour de futurs utilisateurs : peur de presser un mauvais bouton au mauvais
+moment, sur la télécommande comme sur le poste de contrôle.
+
+### Appui long (`web/press-guard.js`, partagé)
+
+Un bouton marqué `data-guard` ne part que s'il est **maintenu 0,7 s** : une jauge
+(`scaleX`, sans recalcul de mise en page) se remplit sous le doigt ; un
+effleurement ne fait rien et la page affiche « Maintiens l'appui pour valider »
+(événement `guard-hint`). Les `onclick` des pages ne changent pas : un clic non
+validé est bloqué en phase de capture, et c'est le même `button.click()` qui part
+quand la jauge est pleine. Marche à la souris, au toucher (événements pointeur) et
+au clavier (Entrée/Espace maintenus).
+
+- **Réglage par appareil** (`localStorage`, clé `fletchtime_guard` : `hold` ou
+  `off`), partagé entre la télécommande et le poste de contrôle de cet appareil.
+  Sans choix : activé sur un pointeur « coarse » (tactile), désactivé à la souris.
+- **Protégés** : Démarrer Indoor/Flint, Next, Arrêt, Annuler (et Recommencer,
+  « Aller à » sur le poste de contrôle). **Jamais Urgence** (une urgence accidentelle
+  se reprend, un délai sur un signal de danger est le vrai risque) **ni
+  Pause / Reprendre / Reprise** (sans risque) -- un test le garantit sur les deux
+  pages.
+- Le message d'aide ne doit jamais intercepter un appui (`pointer-events: none`) :
+  il recouvre le bas de la grille, Urgence comprise.
+
+### Annuler (`undo`)
+
+`MatchEngine` empile (`UNDO_DEPTH` = 10) l'état interne exact **avant** chaque
+action manuelle : `next` (seulement s'il a un effet), `stop`, `restart`, `goto`
+(seulement s'il aboutit). `undo()` le restaure :
+
+- **Chrono « A »** : position, temps restant, pause et urgence redeviennent ce
+  qu'ils étaient *au moment de l'appui* ; le temps écoulé depuis n'est **pas**
+  déduit (les archers récupèrent ce que la maladresse leur a fait perdre), puis le
+  décompte repart d'ici. Choix du responsable des tirs.
+- **Silencieux** : le signal sonore déjà émis par l'appui annulé ne peut pas être
+  « dé-joué ».
+- Hors `snapshot()` : un redémarrage du serveur repart sans historique. Un nouveau
+  match repart sans historique (le moteur est neuf).
+- Serveur : action `undo` (dans `PROTECTED_ACTIONS`), réponse `undo_result` au seul
+  émetteur (`ok`/`action`, ou `reason` : `nothing`, `no_match`) ; l'état diffusé
+  porte `undo_action` pour griser le bouton et dire ce qu'il défait. Annuler un
+  Arrêt remet aussi l'instantané de reprise après plantage.
 
 ## Résilience de la boucle de décompte
 

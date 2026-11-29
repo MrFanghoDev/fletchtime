@@ -751,5 +751,140 @@ class TestMatchEngineSnapshotRestore(unittest.TestCase):
             self.assertTrue(engine2.current_state.finished)
 
 
+class TestMatchEngineUndo(unittest.TestCase):
+    """Annuler la dernière action manuelle : état exact au moment de l'appui."""
+
+    def _en_tir(self) -> MatchEngine:
+        engine = simple_indoor_engine()
+        engine.next()  # préparation -> tir (120 s)
+        engine.tick(50)  # il reste 70 s
+        engine.pop_pending_events()
+        return engine
+
+    def test_rien_a_annuler_au_depart(self) -> None:
+        engine = simple_indoor_engine()
+        self.assertIsNone(engine.undo_action())
+        before = engine.current_state
+        self.assertEqual(engine.undo(), before)
+
+    def test_annuler_un_next_rend_la_position_et_le_chrono_de_l_appui(self) -> None:
+        engine = self._en_tir()
+        avant = engine.current_state
+        engine.next()  # appui maladroit : saute à la pause de fin de volée
+        self.assertEqual(engine.current_state.phase, Phase.PAUSE)
+        self.assertEqual(engine.undo_action(), "next")
+        etat = engine.undo()
+        self.assertEqual(etat, avant)
+        self.assertEqual(etat.time_left, 70)
+
+    def test_le_temps_passe_apres_l_appui_n_est_pas_deduit(self) -> None:
+        # Choix « A » : les archers récupèrent le temps perdu pendant la
+        # minute où personne n'a vu l'erreur.
+        engine = self._en_tir()
+        engine.next()
+        engine.tick(30)  # 30 s s'écoulent (la pause ne décompte pas, mais le
+        # même cas vaut pour un Next vers un autre pas chronométré)
+        etat = engine.undo()
+        self.assertEqual(etat.time_left, 70)
+
+    def test_le_decompte_repart_apres_l_annulation(self) -> None:
+        engine = self._en_tir()
+        engine.next()
+        engine.undo()
+        self.assertEqual(engine.tick(10).time_left, 60)
+
+    def test_annuler_est_silencieux(self) -> None:
+        engine = self._en_tir()
+        engine.next()  # émet end_of_volee, déjà « parti » côté serveur
+        engine.undo()
+        self.assertEqual(engine.pop_pending_events(), [])
+
+    def test_annuler_ne_rejoue_pas_l_alerte_orange_deja_donnee(self) -> None:
+        engine = self._en_tir()
+        engine.tick(45)  # il reste 25 s : seuil orange (30 s) franchi
+        self.assertIn("warning_orange", engine.pop_pending_events())
+        engine.next()
+        engine.undo()
+        engine.pop_pending_events()
+        engine.tick(1)
+        self.assertNotIn("warning_orange", engine.pop_pending_events())
+
+    def test_annuler_un_arret_relance_le_match_la_ou_il_en_etait(self) -> None:
+        engine = self._en_tir()
+        avant = engine.current_state
+        engine.stop()
+        self.assertTrue(engine.current_state.finished)
+        self.assertEqual(engine.undo_action(), "stop")
+        etat = engine.undo()
+        self.assertFalse(etat.finished)
+        self.assertEqual(etat, avant)
+
+    def test_annuler_un_recommencer(self) -> None:
+        engine = self._en_tir()
+        avant = engine.current_state
+        engine.restart()
+        self.assertEqual(engine.undo_action(), "restart")
+        self.assertEqual(engine.undo(), avant)
+
+    def test_annuler_un_goto(self) -> None:
+        engine = self._en_tir()
+        avant = engine.current_state
+        engine.goto(1, 2)
+        self.assertEqual(engine.undo_action(), "goto")
+        self.assertEqual(engine.undo(), avant)
+
+    def test_un_goto_refuse_ne_laisse_rien_a_annuler(self) -> None:
+        engine = simple_indoor_engine()
+        with self.assertRaises(ValueError):
+            engine.goto(9, 9)
+        self.assertIsNone(engine.undo_action())
+
+    def test_next_pendant_une_urgence_ne_laisse_rien_a_annuler(self) -> None:
+        engine = simple_indoor_engine()  # historique vide au départ
+        engine.emergency()
+        engine.next()  # sans effet pendant une urgence
+        self.assertIsNone(engine.undo_action())
+
+    def test_next_apres_la_fin_du_match_ne_laisse_rien_a_annuler(self) -> None:
+        engine = self._en_tir()
+        engine.stop()
+        engine.undo()  # vide l'historique de l'arrêt
+        engine.stop()
+        engine.next()
+        # seul l'arrêt (action utile) est annulable, pas le Next sans effet
+        self.assertEqual(engine.undo_action(), "stop")
+
+    def test_on_remonte_plusieurs_actions_dans_l_ordre(self) -> None:
+        engine = simple_indoor_engine()
+        engine.next()
+        e1 = engine.current_state
+        engine.next()
+        e2 = engine.current_state
+        engine.next()
+        self.assertEqual(engine.undo(), e2)
+        self.assertEqual(engine.undo(), e1)
+
+    def test_la_pause_est_restituee(self) -> None:
+        engine = self._en_tir()
+        engine.pause()
+        engine.next()
+        etat = engine.undo()
+        self.assertEqual(etat.phase, Phase.GREEN)
+        engine.tick(10)  # toujours en pause : le chrono ne bouge pas
+        self.assertEqual(engine.current_state.time_left, 70)
+
+    def test_l_historique_est_borne(self) -> None:
+        from fletchtime.engine.engine import UNDO_DEPTH
+
+        engine = simple_indoor_engine()
+        for _ in range(UNDO_DEPTH + 5):
+            engine.restart()
+        n = 0
+        while engine.undo_action() is not None:
+            engine.undo()
+            n += 1
+        self.assertEqual(n, UNDO_DEPTH)
+
+
 if __name__ == "__main__":
     unittest.main()

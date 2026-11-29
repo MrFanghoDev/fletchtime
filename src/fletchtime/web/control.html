@@ -182,6 +182,7 @@
     font-size: 0.72rem; color: var(--text-muted);
   }
   .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .ic-undo { width: 1em; height: 1em; vertical-align: -0.15em; margin-right: 0.3em; }
 
   /* « Aller à une volée précise » : chaque libellé AU-DESSUS de son champ
      (placé après, il se retrouvait accolé au mauvais champ quand la ligne
@@ -359,12 +360,12 @@
       <div class="panel-body">
         <div class="two-col">
           <div class="field-group">
-            <button class="btn-start" id="start-indoor-btn" data-i18n="startIndoor"
+            <button class="btn-start" id="start-indoor-btn" data-guard data-i18n="startIndoor"
               onclick="startIndoor()">▶ Démarrer Indoor</button>
           </div>
 
           <div class="field-group">
-            <button class="btn-start" id="start-flint-btn" data-i18n="startFlint"
+            <button class="btn-start" id="start-flint-btn" data-guard data-i18n="startFlint"
               onclick="startFlint()">▶ Démarrer Flint</button>
           </div>
         </div>
@@ -376,7 +377,7 @@
       <summary><span class="accent-bar"></span><span data-i18n="panelLiveTitle">Contrôle en direct</span><span class="chevron">▶</span></summary>
       <div class="panel-body">
         <div class="btn-row">
-          <button class="btn-go" id="next-btn" data-i18n="next" onclick="send({action:'next'})" disabled>Next ▶</button>
+          <button class="btn-go" id="next-btn" data-guard data-i18n="next" onclick="send({action:'next'})" disabled>Next ▶</button>
           <button class="btn-quiet" id="pause-btn" data-i18n="pause"
             onclick="send({action:'pause'})" disabled>⏸ Pause</button>
           <button class="btn-quiet" id="play-btn" data-i18n="resume"
@@ -384,11 +385,13 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn-danger" id="stop-btn" data-i18n="stopMatch"
+          <button class="btn-danger" id="stop-btn" data-guard data-i18n="stopMatch"
             onclick="send({action:'stop'})" disabled>⏹ Arrêt du match</button>
-          <button class="btn-quiet" id="restart-btn" data-i18n="restart"
+          <button class="btn-quiet" id="restart-btn" data-guard data-i18n="restart"
             onclick="send({action:'restart'})" disabled>↻ Recommencer depuis le début</button>
+          <button class="btn-quiet" id="undo-btn" data-guard onclick="send({action:'undo'})" disabled><svg class="ic-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span data-i18n="undo">Annuler</span> <small id="undo-detail"></small></button>
         </div>
+        <div class="goto-feedback" id="undo-feedback" role="status" aria-live="polite"></div>
 
         <div class="btn-row">
           <button class="btn-danger" id="emergency-btn" data-i18n="emergency"
@@ -418,11 +421,20 @@
             </label>
           </div>
           <div class="btn-row">
-            <button class="btn-quiet" id="goto-btn" data-i18n="gotoButton"
+            <button class="btn-quiet" id="goto-btn" data-guard data-i18n="gotoButton"
               onclick="sendGoto()" disabled>Aller à cette volée</button>
           </div>
           <div class="goto-hint" data-i18n="gotoHint"></div>
           <div class="goto-feedback" id="goto-feedback" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="field-group guard-group">
+          <div class="panel-subhead" data-i18n="guardTitle">Sécurité des appuis</div>
+          <div class="lang-toggle" style="align-self:flex-start">
+            <button class="lang-btn" id="guard-hold-btn" data-i18n="guardHold" onclick="setGuard('hold')">Appui long</button>
+            <button class="lang-btn" id="guard-off-btn" data-i18n="guardOff" onclick="setGuard('off')">Aucune</button>
+          </div>
+          <div class="goto-hint" data-i18n="guardHelp"></div>
         </div>
       </div>
     </details>
@@ -465,6 +477,7 @@
 
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="press-guard.js"></script>
 <script>
   const statusEl = document.getElementById("status");
   const stateBox = document.getElementById("state");
@@ -536,7 +549,43 @@
     renderQuickMessages();
     renderStatus();
     renderGotoFeedback();
+    renderUndo();
+    renderGuard();
   }
+
+  // --- Annuler + sécurité des appuis ------------------------------------------
+  let lastUndoAction = null;
+  let undoResult = null;
+  let undoTimer = null;
+
+  function renderUndo() {
+    document.getElementById("undo-detail").textContent = lastUndoAction
+      ? "(" + t(currentLanguage, "undoWhat_" + lastUndoAction) + ")" : "";
+    const el = document.getElementById("undo-feedback");
+    if (!undoResult) { el.className = "goto-feedback"; el.textContent = ""; return; }
+    let kind = "err", text;
+    if (undoResult.hint) { kind = "pending"; text = t(currentLanguage, "guardHint"); }
+    else if (undoResult.ok) {
+      kind = "ok";
+      text = t(currentLanguage, "undoDone") + " : " + t(currentLanguage, "undoWhat_" + undoResult.action);
+    } else text = t(currentLanguage, undoResult.reason === "no_match" ? "undoNoMatch" : "undoNothing");
+    el.className = "goto-feedback " + kind;
+    el.textContent = text;
+  }
+  function showUndoFeedback(result) {
+    undoResult = result;
+    renderUndo();
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoResult = null; renderUndo(); }, 4000);
+  }
+  function renderGuard() {
+    const mode = FletchGuard.getMode();
+    document.getElementById("guard-hold-btn").classList.toggle("active", mode === "hold");
+    document.getElementById("guard-off-btn").classList.toggle("active", mode === "off");
+  }
+  function setGuard(mode) { FletchGuard.setMode(mode); renderGuard(); }
+  // Un appui trop court sur un bouton protégé ne fait rien : on dit pourquoi.
+  document.addEventListener("guard-hint", () => showUndoFeedback({hint: true}));
 
   let currentStatusKey = "connecting";
 
@@ -716,6 +765,10 @@
         renderGotoFeedback();
         return;
       }
+      if (data.type === "undo_result") {
+        showUndoFeedback(data);
+        return;
+      }
       if (data.type === "auth_result") {
         const errorEl = document.getElementById("auth-error");
         if (data.ok) {
@@ -807,6 +860,10 @@
         document.getElementById("emergency-btn").disabled = !matchIsRunning || inEmergency;
         document.getElementById("resume-btn").disabled = !inEmergency;
         document.getElementById("next-btn").disabled = !matchIsRunning || inEmergency;
+        // Annuler suit l'historique du serveur (possible aussi après un Arrêt).
+        lastUndoAction = data.undo_action || null;
+        document.getElementById("undo-btn").disabled = !lastUndoAction;
+        renderUndo();
 
         // Ouvre/ferme automatiquement les bons panneaux au démarrage et à
         // l'arrêt d'un match -- seulement au changement d'état, pas à

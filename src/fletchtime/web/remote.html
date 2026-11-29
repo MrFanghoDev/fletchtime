@@ -113,16 +113,18 @@
   /* ---------- le pavé de boutons ---------- */
   .pad {
     flex: 1; min-height: 0; display: grid; gap: 0.75rem; padding: 0.75rem;
-    /* Portrait : démarrer, Next (le plus grand), pause/reprendre, arrêt,
-       urgence/reprise. Chaque bouton garde TOUJOURS sa place (grisé quand il
-       ne s'applique pas) pour qu'on le retrouve sans regarder. */
+    /* Portrait : démarrer, Next (le plus grand), pause/reprendre,
+       arrêt/annuler, urgence/reprise. Chaque bouton garde TOUJOURS sa place
+       (grisé quand il ne s'applique pas) pour qu'on le retrouve sans
+       regarder. Annuler est loin de Next, à côté d'Arrêt : on ne tombe pas
+       dessus en visant Next. */
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 2.4fr 1.2fr 1fr 1.7fr;
     grid-template-areas:
       "si sf"
       "nx nx"
       "pa pl"
-      "st st"
+      "st un"
       "em rs";
   }
   @media (orientation: landscape) {
@@ -131,8 +133,28 @@
       grid-template-rows: 1.5fr 1fr 1.2fr;
       grid-template-areas:
         "nx nx pa pl"
-        "nx nx st st"
+        "nx nx st un"
         "si sf em rs";
+    }
+  }
+  /* Gaucher : la même grille en miroir (chaque rangée inversée) -- les
+     boutons les plus utilisés tombent sous le pouce gauche. Réglage propre
+     à l'appareil (voir « Réglages »). Après les règles ci-dessus, à
+     spécificité supérieure, pour l'emporter dans les deux orientations. */
+  .pad.lefty {
+    grid-template-areas:
+      "sf si"
+      "nx nx"
+      "pl pa"
+      "un st"
+      "rs em";
+  }
+  @media (orientation: landscape) {
+    .pad.lefty {
+      grid-template-areas:
+        "pl pa nx nx"
+        "un st nx nx"
+        "rs em sf si";
     }
   }
 
@@ -151,6 +173,9 @@
   #pause-btn { grid-area: pa; background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
   #play-btn  { grid-area: pl; background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
   #stop-btn  { grid-area: st; background: var(--red); }
+  #undo-btn  { grid-area: un; background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
+  #undo-btn .ic-undo { width: 1em; height: 1em; vertical-align: -0.12em; margin-right: 0.3em; }
+  #undo-btn small { display: block; font-size: 0.55em; font-weight: 600; opacity: 0.8; min-height: 1.15em; }
   #emergency-btn { grid-area: em; background: var(--red); font-size: clamp(1.2rem, 6vmin, 3rem); box-shadow: 0 0 0 4px rgba(214, 83, 74, 0.35); }
   #resume-btn    { grid-area: rs; background: var(--green); }
 
@@ -158,10 +183,32 @@
   #toast {
     position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom));
     transform: translateX(-50%); background: var(--red); color: #fff; font-weight: 700;
+    /* Un message ne doit JAMAIS intercepter un appui : il recouvre le bas de
+       la grille (Urgence comprise) pendant quelques secondes. */
+    pointer-events: none;
     padding: 0.8rem 1.2rem; border-radius: 12px; font-size: 1.05rem; max-width: 92vw;
     text-align: center; display: none; z-index: 20;
   }
   #toast.visible { display: block; }
+  #toast.ok   { background: var(--green); }
+  #toast.hint { background: var(--surface-2); color: var(--text); border: 2px solid var(--gold); }
+
+  /* ---------- réglages de l'appareil ---------- */
+  #settings-btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.5rem 0.6rem; cursor: pointer; display: flex;
+  }
+  #settings-btn svg { width: 22px; height: 22px; }
+  .set-group { margin: 0 0 1.1rem; }
+  .set-group h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+  .set-group p { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.8rem; }
+  .seg { display: flex; gap: 0.5rem; }
+  .auth-box .seg button {
+    flex: 1; padding: 0.85rem 0.4rem; border-radius: 8px; font-size: 1rem; font-weight: 700;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  }
+  .auth-box .seg button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .auth-box .set-close { margin-top: 0.4rem; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
 
   /* ---------- mot de passe (même mécanisme que le poste de contrôle) ---------- */
   .auth-overlay {
@@ -198,11 +245,36 @@
     </div>
   </div>
 
+  <div class="auth-overlay" id="settings-overlay">
+    <div class="auth-box">
+      <h2 data-i18n="remoteSettings">Réglages de cet appareil</h2>
+      <div class="set-group">
+        <h3 data-i18n="guardTitle">Sécurité des appuis</h3>
+        <div class="seg">
+          <button type="button" id="guard-hold" data-i18n="guardHold" onclick="setGuard('hold')">Appui long</button>
+          <button type="button" id="guard-off" data-i18n="guardOff" onclick="setGuard('off')">Aucune</button>
+        </div>
+        <p data-i18n="guardHelp">Réglage propre à cet appareil. Urgence reste toujours immédiate.</p>
+      </div>
+      <div class="set-group">
+        <h3 data-i18n="handTitle">Disposition des boutons</h3>
+        <div class="seg">
+          <button type="button" id="hand-right" data-i18n="handRight" onclick="setHand('right')">Droitier</button>
+          <button type="button" id="hand-left" data-i18n="handLeft" onclick="setHand('left')">Gaucher</button>
+        </div>
+      </div>
+      <button type="button" class="set-close" data-i18n="remoteSettingsClose" onclick="closeSettings()">Fermer</button>
+    </div>
+  </div>
+
   <div id="disconnect-banner"><span class="dot"></span><span id="disconnect-banner-text"></span></div>
 
   <div class="bar">
     <a class="back" href="control.html" data-i18n="remoteBack">← Contrôle</a>
     <div id="status"><span class="dot"></span><span id="status-text"></span></div>
+    <button id="settings-btn" type="button" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+    </button>
     <button id="fs-btn" type="button" onclick="toggleFullscreen()" hidden>
       <svg class="ic-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       <svg class="ic-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
@@ -211,13 +283,14 @@
 
   <div class="state-line" id="state-line" data-phase="wait"></div>
 
-  <main class="pad">
-    <button class="b" id="start-indoor-btn" data-i18n="startIndoor" onclick="press({action:'start_indoor'})">▶ Démarrer Indoor</button>
-    <button class="b" id="start-flint-btn" data-i18n="startFlint" onclick="press({action:'start_flint'})">▶ Démarrer Flint</button>
-    <button class="b" id="next-btn" data-i18n="next" onclick="press({action:'next'})">Next ▶</button>
+  <main class="pad" id="pad">
+    <button class="b" id="start-indoor-btn" data-guard data-i18n="startIndoor" onclick="press({action:'start_indoor'})">▶ Démarrer Indoor</button>
+    <button class="b" id="start-flint-btn" data-guard data-i18n="startFlint" onclick="press({action:'start_flint'})">▶ Démarrer Flint</button>
+    <button class="b" id="next-btn" data-guard data-i18n="next" onclick="press({action:'next'})">Next ▶</button>
     <button class="b" id="pause-btn" data-i18n="pause" onclick="press({action:'pause'})">⏸ Pause</button>
     <button class="b" id="play-btn" data-i18n="resume" onclick="press({action:'play'})">▶ Reprendre</button>
-    <button class="b" id="stop-btn" data-i18n="stopMatch" onclick="press({action:'stop'})">⏹ Arrêt du match</button>
+    <button class="b" id="stop-btn" data-guard data-i18n="stopMatch" onclick="press({action:'stop'})">⏹ Arrêt du match</button>
+    <button class="b" id="undo-btn" data-guard onclick="press({action:'undo'})" disabled><span><svg class="ic-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span data-i18n="undo">Annuler</span></span><small id="undo-detail"></small></button>
     <button class="b" id="emergency-btn" data-i18n="emergency" onclick="press({action:'emergency'})">🚨 Urgence</button>
     <button class="b" id="resume-btn" data-i18n="resumeAfterEmergency" onclick="press({action:'resume'})">✅ Reprise après urgence</button>
   </main>
@@ -226,6 +299,7 @@
 
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="press-guard.js"></script>
 <script>
   let ws = null;
   let wsPort = 8765;
@@ -235,6 +309,7 @@
   let hasSyncedLanguageFromServer = false;
   let isAuthenticated = false;
   let toastTimer = null;
+  let lastUndoAction = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -257,6 +332,14 @@
     $("fs-btn").setAttribute("aria-label", t(currentLanguage, "remoteFullscreen"));
     renderStatus();
     renderStateLine();
+    renderUndo();
+    renderSettings();
+  }
+
+  // Sous « Annuler », ce que l'appui défairait -- pour ne pas annuler à l'aveugle.
+  function renderUndo() {
+    $("undo-detail").textContent = lastUndoAction
+      ? t(currentLanguage, "undoWhat_" + lastUndoAction) : "";
   }
 
   function renderStatus() {
@@ -298,9 +381,13 @@
     line.dataset.phase = s.phase;
   }
 
-  function showToast(text) {
+  // kind : "ok" (vert : une action a abouti), "hint" (neutre : un conseil) ou
+  // rien (rouge : quelque chose n'a pas pu partir).
+  function showToast(text, kind) {
     const el = $("toast");
     el.textContent = text;
+    el.classList.toggle("ok", kind === "ok");
+    el.classList.toggle("hint", kind === "hint");
     el.classList.add("visible");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("visible"), 2500);
@@ -365,6 +452,14 @@
         }
         return;
       }
+      if (data.type === "undo_result") {
+        if (data.ok) {
+          showToast(t(currentLanguage, "undoDone") + " : " + t(currentLanguage, "undoWhat_" + data.action), "ok");
+        } else {
+          showToast(t(currentLanguage, data.reason === "no_match" ? "undoNoMatch" : "undoNothing"));
+        }
+        return;
+      }
       if (data.type !== "state") return;
 
       if (data.auth_required && !isAuthenticated) {
@@ -386,7 +481,9 @@
       }
 
       lastState = data.state || null;
+      lastUndoAction = data.undo_action || null;
       renderStateLine();
+      renderUndo();
 
       // Mêmes règles d'activation que le poste de contrôle.
       const hasMatch = !!data.state;
@@ -400,8 +497,36 @@
       $("stop-btn").disabled = !running;
       $("emergency-btn").disabled = !running || inEmergency;
       $("resume-btn").disabled = !inEmergency;
+      // Annuler reste possible après un Arrêt (match « terminé ») : il suit
+      // l'historique du serveur, pas l'état « en cours ».
+      $("undo-btn").disabled = !lastUndoAction;
     };
   }
+
+  // --- réglages propres à cet appareil -----------------------------------------
+  const HAND_KEY = "fletchtime_hand";
+  const currentHand = () => (localStorage.getItem(HAND_KEY) === "left" ? "left" : "right");
+
+  function applyHand() { $("pad").classList.toggle("lefty", currentHand() === "left"); }
+
+  function renderSettings() {
+    const guard = FletchGuard.getMode();
+    const hand = currentHand();
+    [["guard-hold", guard === "hold"], ["guard-off", guard === "off"],
+     ["hand-right", hand === "right"], ["hand-left", hand === "left"]].forEach(([id, on]) => {
+      $(id).classList.toggle("on", on);
+      $(id).setAttribute("aria-pressed", String(on));
+    });
+  }
+  function setGuard(mode) { FletchGuard.setMode(mode); renderSettings(); }
+  function setHand(hand) { localStorage.setItem(HAND_KEY, hand); applyHand(); renderSettings(); }
+  function openSettings() { renderSettings(); $("settings-overlay").classList.add("visible"); }
+  function closeSettings() { $("settings-overlay").classList.remove("visible"); }
+
+  // Un appui trop court sur un bouton protégé ne fait rien : on dit pourquoi.
+  document.addEventListener("guard-hint", () => showToast(t(currentLanguage, "guardHint"), "hint"));
+
+  applyHand();
 
   // --- plein écran + écran toujours allumé -----------------------------------
   const fsBtn = $("fs-btn");

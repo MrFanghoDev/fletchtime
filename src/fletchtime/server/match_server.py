@@ -42,6 +42,7 @@ PROTECTED_ACTIONS = frozenset(
         "stop",
         "restart",
         "goto",
+        "undo",
         "emergency",
         "resume",
         "pause",
@@ -196,6 +197,9 @@ class MatchServer:
         # sans elle, une cible absente était ignorée en silence et le bouton
         # semblait simplement ne rien faire.
         goto_reply: dict | None = None
+        # Idem pour « Annuler » : sans réponse, un appui sans rien à annuler
+        # semblerait ne rien faire.
+        undo_reply: dict | None = None
 
         async with self._lock:
             if action == "start_indoor":
@@ -255,6 +259,8 @@ class MatchServer:
             elif action == "goto" and self.engine is None:
                 logger.info("goto ignoré : aucun match en cours")
                 goto_reply = {"type": "goto_result", "ok": False, "reason": "no_match"}
+            elif action == "undo" and self.engine is None:
+                undo_reply = {"type": "undo_result", "ok": False, "reason": "no_match"}
             elif self.engine is not None:
                 try:
                     if action == "next":
@@ -265,6 +271,13 @@ class MatchServer:
                         self.engine.restart()
                     elif action == "goto":
                         goto_reply = self._goto(data)
+                    elif action == "undo":
+                        undone = self.engine.undo_action()
+                        if undone is None:
+                            undo_reply = {"type": "undo_result", "ok": False, "reason": "nothing"}
+                        else:
+                            self.engine.undo()
+                            undo_reply = {"type": "undo_result", "ok": True, "action": undone}
                     elif action == "emergency":
                         self.engine.emergency()
                     elif action == "resume":
@@ -285,6 +298,8 @@ class MatchServer:
 
         if goto_reply is not None and websocket is not None:
             await self._reply(websocket, goto_reply)
+        if undo_reply is not None and websocket is not None:
+            await self._reply(websocket, undo_reply)
 
         await self.broadcast_state()
 
@@ -627,6 +642,10 @@ class MatchServer:
             # page de contrôle s'en sert pour borner les champs et afficher
             # ce qui existe) -- None tant qu'aucun match n'est lancé.
             "goto_bounds": self.engine.goto_bounds() if self.engine is not None else None,
+            # Ce que « Annuler » annulerait ("next", "stop", "restart",
+            # "goto") ou None -- les pages grisent le bouton quand il n'y a
+            # rien à annuler et affichent ce qui serait défait.
+            "undo_action": self.engine.undo_action() if self.engine is not None else None,
         }
 
     async def _broadcast(self, payload: dict) -> None:

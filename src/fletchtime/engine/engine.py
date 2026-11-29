@@ -11,10 +11,14 @@ isolation (see tests/test_indoor_mode.py, tests/test_flint_mode.py).
 from __future__ import annotations
 
 import time
+from collections import deque
 
 from .models import MatchState, Phase
 from .modes.base import ShootingMode
 from .sequence import Step
+
+# Nombre d'actions manuelles que ``undo()`` peut remonter.
+UNDO_DEPTH = 10
 
 
 class MatchEngine:
@@ -48,6 +52,10 @@ class MatchEngine:
         self._goto_bounds = self._compute_goto_bounds()
 
         self._pending_events: list[str] = []
+        # Historique pour ``undo()`` : (action, état interne) juste avant
+        # chaque action manuelle. Volontairement hors ``snapshot()`` : un
+        # redémarrage du serveur repart sans historique.
+        self._history: deque[tuple[str, dict]] = deque(maxlen=UNDO_DEPTH)
 
         if restore is not None:
             self._index = restore["index"]
@@ -181,6 +189,8 @@ class MatchEngine:
         how a PAUSE step (end of a volée, arrows being retrieved) is left:
         pressing next starts the following volée's preparation time."""
         if not self._emergency:
+            if not self._finished:
+                self._remember("next")
             self._advance_step()
         return self.current_state
 
@@ -188,6 +198,8 @@ class MatchEngine:
         """Hard stop: end the current match right now, regardless of where
         it is in the sequence. Distinct from :meth:`emergency` (which can
         be resumed) -- this is a deliberate abandon/cancel by the DOS."""
+        if not self._finished:
+            self._remember("stop")
         self._finished = True
         self._time_left = 0.0
         self._pending_events.append("end_of_match")
@@ -196,6 +208,7 @@ class MatchEngine:
     def restart(self) -> MatchState:
         """Restart the whole match from its very first step, keeping the
         same mode/config."""
+        self._remember("restart")
         self._index = 0
         self._time_left = self._steps[0].duration
         self._finished = False
@@ -237,6 +250,7 @@ class MatchEngine:
             if index > 0 and self._steps[index - 1].phase == Phase.PAUSE:
                 target_index = index - 1
 
+            self._remember("goto")
             self._index = target_index
             self._time_left = self._steps[target_index].duration
             self._finished = False
@@ -251,6 +265,54 @@ class MatchEngine:
         raise ValueError(
             f"No step found for unit={unit_number} end={end_number} "
             f"arrow={arrow_in_end or '-'} turn={turn or '-'}"
+        )
+
+    # -- annuler --------------------------------------------------------
+
+    def undo_action(self) -> str | None:
+        """Nom de l'action que ``undo()`` annulerait ("next", "stop",
+        "restart" ou "goto"), ``None`` s'il n'y a rien à annuler."""
+        return self._history[-1][0] if self._history else None
+
+    def undo(self) -> MatchState:
+        """Annule la dernière action manuelle (Next, Arrêt, Recommencer,
+        Aller à) : position, chrono, pause et urgence redeviennent ce
+        qu'ils étaient *au moment de l'appui*, puis le décompte repart
+        d'ici. Le temps écoulé depuis l'appui n'est donc PAS déduit : les
+        archers récupèrent ce qu'une manœuvre maladroite leur a fait perdre.
+
+        Silencieux : aucun signal sonore n'est émis (celui de l'appui
+        annulé est déjà parti et ne peut pas être rappelé). Sans effet s'il
+        n'y a rien à annuler -- voir :meth:`undo_action`."""
+        if not self._history:
+            return self.current_state
+        _, saved = self._history.pop()
+        self._index = saved["index"]
+        self._time_left = saved["time_left"]
+        self._finished = saved["finished"]
+        self._paused = saved["paused"]
+        self._emergency = saved["emergency"]
+        self._emergency_saved_time = saved["emergency_saved_time"]
+        self._orange_event_fired = saved["orange_event_fired"]
+        self._countdown_ticks_fired = set(saved["countdown_ticks_fired"])
+        self._pending_events = []
+        return self.current_state
+
+    def _remember(self, action: str) -> None:
+        self._history.append(
+            (
+                action,
+                {
+                    "index": self._index,
+                    "time_left": self._time_left,
+                    "finished": self._finished,
+                    "paused": self._paused,
+                    "emergency": self._emergency,
+                    "emergency_saved_time": self._emergency_saved_time,
+                    "orange_event_fired": self._orange_event_fired,
+                    "countdown_ticks_fired": set(self._countdown_ticks_fired),
+                },
+            )
         )
 
     def _compute_goto_bounds(self) -> dict:
