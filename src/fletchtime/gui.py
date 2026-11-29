@@ -76,10 +76,10 @@ _THEME_PAR_ICONE = {icone: theme for theme, icone in ICONES_THEME.items()}
 # directement (plusieurs résolutions internes, dont un 256x256 RGBA propre).
 #
 # Chemin résolu via _app_web_dir() et non Path(__file__).parent / "web" :
-# empaqueté par PyInstaller (contents_directory="."), __file__ vaut
-# <dossier de l'exe>/fletchtime/gui.pyc, donc "web/" y serait cherché dans
-# <exe>/fletchtime/web/ alors que fletchtime.spec le place directement à
-# côté de l'exe -- la fenêtre ne s'ouvrait pas (logo introuvable).
+# empaqueté par PyInstaller, __file__ vaut <exe>/_internal/fletchtime/gui.pyc,
+# donc "web/" y serait cherché dans fletchtime/web/ alors que les pages
+# embarquées sont à la racine du contenu (sys._MEIPASS) -- la fenêtre ne
+# s'ouvrait pas (logo introuvable).
 def chemin_logo() -> Path:
     return _app_web_dir() / "logo.ico"
 

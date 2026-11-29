@@ -267,17 +267,30 @@ tests pour tout changement de comportement dans `src/`.
 
 ```{warning}
 **Piège PyInstaller 6.0+** : depuis cette version, un build `--onedir`
-place par défaut tout son contenu (hors l'exécutable) dans un sous-dossier
-`_internal/`, plutôt que directement à côté de l'exe comme avant. Notre
-code (`fletchtime.__main__._app_web_dir`) suppose l'ancien layout plat --
-`fletchtime.spec` restaure ce comportement via `contents_directory="."`
-sur l'appel à `EXE(...)`. Si ce paramètre disparaît un jour d'une
-réécriture du spec, le symptôme est trompeur : le serveur démarre, la
-console affiche l'adresse normalement, mais naviguer vers cette adresse
-n'affiche qu'un listing de répertoire avec juste `assets/` dedans (le
-dossier bootstrapé), sans les pages de l'appli -- **et ça touche même
-127.0.0.1 sur la machine qui héberge le serveur**, donc ce n'est pas un
-problème de pare-feu/réseau si ce symptôme précis apparaît.
+place par défaut tout son contenu (hors l'exécutable) dans un
+sous-dossier `_internal/`. Depuis la v0.4.1 (issue #21), FletchTime garde
+ce défaut : l'archive n'expose que l'exécutable et `_internal/`, au lieu
+des 55 entrées à plat que produisait `contents_directory="."`.
+
+Le code distingue donc deux dossiers :
+
+- **embarqué** (pages `web/`, `_defaults/`, modèles `config/*.toml`) :
+  lu via `sys._MEIPASS` (`fletchtime.__main__._bundle_dir()` et
+  `_app_web_dir()`), jamais modifié par le club ;
+- **données du club** (`config/`, `web/assets/`, `logs/`) : à côté de
+  l'exécutable (`_data_root()`), créés au premier lancement par
+  `ensure_directories`, qui copie aussi les modèles `app.toml`,
+  `indoor.toml`, `flint.toml` s'ils manquent (liste explicite
+  `CONFIG_TEMPLATES` : un `config/` local de développeur peut contenir
+  `auth.toml`, un secret réel, qui ne doit jamais partir dans une archive).
+
+Si le code se remet à chercher `web/` à côté de l'exe, le symptôme est
+trompeur : le serveur démarre, la console affiche l'adresse normalement,
+mais naviguer vers cette adresse n'affiche qu'un listing de répertoire
+avec juste `assets/` dedans (le dossier bootstrapé), sans les pages de
+l'appli -- **et ça touche même 127.0.0.1 sur la machine qui héberge le
+serveur**, donc ce n'est pas un problème de pare-feu/réseau si ce symptôme
+précis apparaît. `build.yml` contrôle la disposition de l'archive.
 ```
 
 ```{warning}

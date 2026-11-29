@@ -31,7 +31,13 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(project_root / "src" / "fletchtime" / "web"), "web"),
-        (str(project_root / "config"), "config"),
+        # Modèles de réglages seulement (jamais auth.toml/gui.toml d'un
+        # config/ local de développeur) -- copiés à côté de l'exe au
+        # premier lancement, voir fletchtime.__main__.CONFIG_TEMPLATES.
+        *[
+            (str(project_root / "config" / nom), "config")
+            for nom in ("app.toml", "indoor.toml", "flint.toml")
+        ],
         # customtkinter embarque ses thèmes (.json) et polices (.otf) comme
         # données de paquet -- PyInstaller ne les détecte pas tout seul,
         # d'où ce collect_data_files explicite (piège documenté par le
@@ -65,16 +71,12 @@ exe = EXE(
     # besoin d'une console pour être visible.
     console=True,
     upx=False,
-    # Depuis PyInstaller 6.0, un build --onedir place par défaut tout son
-    # contenu (hors l'exécutable lui-même) dans un sous-dossier _internal/,
-    # au lieu de le mettre directement à côté de l'exe comme avant. Notre
-    # code (fletchtime.__main__._app_web_dir, ensure_directories) suppose
-    # le layout historique (web/ et config/ directement à côté de l'exe) --
-    # sans ce paramètre, le serveur ne trouve pas les pages de l'appli une
-    # fois empaqueté et ne sert que ce qu'il a lui-même créé (le dossier
-    # assets/ du bootstrap), d'où un serveur qui tourne mais ne sert rien
-    # d'utile. "." restaure explicitement l'ancien comportement.
-    contents_directory=".",
+    # Layout par défaut de PyInstaller 6 (contents_directory="_internal") :
+    # DLL, bibliothèques et pages embarquées vont dans _internal/, et
+    # l'archive n'expose que l'exécutable à la racine. Le code lit les
+    # pages dans sys._MEIPASS (voir fletchtime.__main__._bundle_dir) ; les
+    # données du club (config/, web/assets/, logs/) vivent à côté de l'exe,
+    # créées au premier lancement. Ne pas remettre "." sans adapter le code.
     # Icône de l'exécutable (barre des tâches, explorateur de fichiers,
     # raccourci) -- fichier .ico multi-résolution (16 à 256px), généré à
     # partir de web/logo.svg. PyInstaller ignore ce paramètre sous Linux

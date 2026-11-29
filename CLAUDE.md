@@ -54,11 +54,17 @@ mode `--headless` si absente), déployé sur un réseau local multi-écrans.
 
 ## Pièges déjà documentés (voir `docs/dev-guide/index.md` pour le détail)
 
-- **PyInstaller 6.0+ / `--onedir`** place le contenu dans `_internal/`
-  par défaut ; le code suppose l'ancien layout plat --
-  `fletchtime.spec` restaure ça via `contents_directory="."`. Symptôme
-  si ce paramètre disparaît : le serveur démarre normalement mais
-  naviguer vers son adresse (même `127.0.0.1` en local) n'affiche qu'un
+- **PyInstaller 6.0+ / `--onedir` : layout `_internal/` (défaut).**
+  L'archive n'expose que l'exécutable et `_internal/` (pages `web/`,
+  `_defaults/`, modèles `config/`, DLL). Le code distingue deux
+  dossiers : ce qui est embarqué se lit via `sys._MEIPASS`
+  (`fletchtime.__main__._bundle_dir`, `_app_web_dir`), ce que le club
+  modifie (`config/`, `web/assets/`, `logs/`) vit à côté de l'exe
+  (`_data_root`), créé au premier lancement. **Jusqu'à v0.4.0 le spec
+  forçait `contents_directory="."` (layout plat, 55 entrées à la racine
+  sous Linux) -- ne pas y revenir sans adapter le code** (issue #21).
+  Symptôme d'un `web/` mal localisé : le serveur démarre normalement
+  mais naviguer vers son adresse (même `127.0.0.1`) n'affiche qu'un
   listing de `assets/` -- pas un problème réseau/pare-feu malgré les
   apparences.
 - **PyInstaller + `customtkinter`** : thèmes/polices ne sont pas

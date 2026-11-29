@@ -61,10 +61,25 @@ BOOTSTRAP_DEFAULT_FILES = {
 }
 
 
+# Modèles de réglages embarqués par fletchtime.spec -- liste explicite, pas
+# un glob : un config/ local de développeur peut contenir auth.toml (secret
+# réel) ou gui.toml, qui ne doivent jamais partir dans une archive.
+CONFIG_TEMPLATES = ("app.toml", "indoor.toml", "flint.toml")
+
+
+def _bundle_dir() -> Path:
+    """Racine de ce que PyInstaller embarque (``sys._MEIPASS``) :
+    ``<exe>/_internal/`` en ``--onedir`` avec le layout par défaut de
+    PyInstaller 6. Réservé au mode gelé -- à ne pas confondre avec
+    ``_data_root()``, le dossier du club, juste à côté de l'exécutable."""
+    return Path(sys._MEIPASS)  # type: ignore[attr-defined]
+
+
 def _app_web_dir() -> Path:
-    """Où vivent les pages de l'application elles-même."""
+    """Où vivent les pages de l'application elle-même (jamais modifiées
+    par le club : ses propres fichiers vont dans ``_data_root()``)."""
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent / "web"
+        return _bundle_dir() / "web"
     return Path(str(resources.files("fletchtime.web")))
 
 
@@ -104,7 +119,18 @@ def ensure_directories(data_root: Path, app_web_dir: Path) -> None:
         if source.is_file():
             shutil.copy2(source, dest)
 
-    (data_root / "config").mkdir(parents=True, exist_ok=True)
+    config_dir = data_root / "config"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    # Modèles de réglages (indoor.toml, flint.toml, app.toml) embarqués avec
+    # l'exécutable : copiés à côté de lui au premier lancement, comme le
+    # reste, pour que le club ait de quoi éditer sans les chercher dans
+    # _internal/. Rien à copier hors mode gelé (le dépôt a son config/).
+    bundled_config = app_web_dir.parent / "config"
+    if getattr(sys, "frozen", False) and bundled_config.is_dir():
+        for name in CONFIG_TEMPLATES:
+            template, dest = bundled_config / name, config_dir / name
+            if template.is_file() and not dest.exists():
+                shutil.copy2(template, dest)
 
 
 def local_ip() -> str:
