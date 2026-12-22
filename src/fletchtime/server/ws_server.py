@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from .match_server import MatchServer
@@ -63,6 +64,7 @@ async def run_ws_server(
     stop_event: asyncio.Event | None = None,
     server_state: MatchServer | None = None,
     http_port: int | None = None,
+    on_ready: Callable[[], None] | None = None,
 ) -> None:
     # Import différé (pas en tête de fichier) : permet d'importer ce module
     # -- et fletchtime.runtime, qui en dépend -- sans que `websockets` soit
@@ -109,6 +111,8 @@ async def run_ws_server(
             ping_interval=20,
             ping_timeout=20,
         ):
+            if on_ready is not None:
+                on_ready()
             # Sans stop_event fourni (usage historique : Ctrl+C dans un
             # terminal), ceci équivaut à `await asyncio.Future()` -- tourne
             # indéfiniment jusqu'à l'annulation de la tâche. Avec un

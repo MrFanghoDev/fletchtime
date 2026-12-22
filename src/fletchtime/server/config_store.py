@@ -138,11 +138,26 @@ FLINT_COMMENTS: dict[str, str] = {
 }
 
 
+class ReglagesInvalides(ValueError):
+    """Fichier de réglages illisible ou incohérent, souvent après une
+    modification à la main. Porte le nom du fichier, pour que les pages
+    puissent dire lequel corriger."""
+
+    def __init__(self, path: Path, raison: object) -> None:
+        self.fichier = path.name
+        self.raison = str(raison)
+        super().__init__(f"{self.fichier} : {self.raison}")
+
+
 def _load_toml(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    with path.open("rb") as f:
-        return tomllib.load(f)
+    try:
+        # utf-8-sig : accepte la marque BOM ajoutée par certains éditeurs
+        # Windows, que tomllib refuse.
+        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ReglagesInvalides(path, exc) from exc
 
 
 def _filtered_overrides(data: dict[str, Any], config_cls: type) -> dict[str, Any]:
@@ -157,14 +172,20 @@ def load_indoor_config() -> IndoorConfig:
     """Reads config/indoor.toml, falling back to IndoorConfig's own
     defaults for any missing file or missing field."""
     data = _filtered_overrides(_load_toml(INDOOR_TOML), IndoorConfig)
-    return IndoorConfig(**data)
+    try:
+        return IndoorConfig(**data)
+    except (ValueError, TypeError) as exc:
+        raise ReglagesInvalides(INDOOR_TOML, exc) from exc
 
 
 def load_flint_config() -> FlintConfig:
     """Reads config/flint.toml, falling back to FlintConfig's own
     defaults for any missing file or missing field."""
     data = _filtered_overrides(_load_toml(FLINT_TOML), FlintConfig)
-    return FlintConfig(**data)
+    try:
+        return FlintConfig(**data)
+    except (ValueError, TypeError) as exc:
+        raise ReglagesInvalides(FLINT_TOML, exc) from exc
 
 
 def load_app_config() -> dict[str, Any]:
@@ -175,12 +196,14 @@ def load_app_config() -> dict[str, Any]:
     data = _load_toml(APP_TOML)
     merged = dict(DEFAULT_APP_CONFIG)
     merged.update({k: v for k, v in data.items() if k in DEFAULT_APP_CONFIG})
+    try:
+        _valider_app(merged)
+    except (ValueError, TypeError) as exc:
+        raise ReglagesInvalides(APP_TOML, exc) from exc
     return merged
 
 
-def save_app_config(overrides: dict[str, Any]) -> dict[str, Any]:
-    merged = load_app_config()
-    merged.update({k: v for k, v in overrides.items() if k in DEFAULT_APP_CONFIG})
+def _valider_app(merged: dict[str, Any]) -> None:
     if merged["countdown_tick_seconds"] < 0:
         raise ValueError(
             "countdown_tick_seconds must be >= 0, got " f"{merged['countdown_tick_seconds']}"
@@ -188,6 +211,15 @@ def save_app_config(overrides: dict[str, Any]) -> dict[str, Any]:
     for key in ("color_red", "color_orange", "color_green", "color_pause", "color_emergency"):
         if not _HEX_COLOR_RE.match(merged[key]):
             raise ValueError(f"{key} must be a #rrggbb hex color, got {merged[key]!r}")
+
+
+def save_app_config(overrides: dict[str, Any]) -> dict[str, Any]:
+    try:
+        merged = load_app_config()
+    except ReglagesInvalides:
+        merged = dict(DEFAULT_APP_CONFIG)  # enregistrer répare le fichier
+    merged.update({k: v for k, v in overrides.items() if k in DEFAULT_APP_CONFIG})
+    _valider_app(merged)
     _write_toml(APP_TOML, merged, APP_COMMENTS)
     return merged
 
@@ -196,7 +228,12 @@ def load_gui_config() -> dict[str, Any]:
     """Préférences de la fenêtre graphique -- voir GUI_TOML. Comme
     load_app_config, un plain dict plutôt qu'une dataclass formelle : un
     seul champ aujourd'hui, peut grandir."""
-    data = _load_toml(GUI_TOML)
+    try:
+        data = _load_toml(GUI_TOML)
+    except ReglagesInvalides as exc:
+        # Simples préférences de fenêtre : jamais une raison de ne pas démarrer.
+        logger.warning("Préférences ignorées, valeurs par défaut utilisées -- %s", exc)
+        data = {}
     merged = dict(DEFAULT_GUI_CONFIG)
     merged.update({k: v for k, v in data.items() if k in DEFAULT_GUI_CONFIG})
     return merged
@@ -228,7 +265,7 @@ def load_auth_config() -> dict[str, Any]:
 
 
 def save_auth_config(overrides: dict[str, Any]) -> dict[str, Any]:
-    merged = load_auth_config()
+    merged = dict(DEFAULT_AUTH_CONFIG)
     merged.update({k: v for k, v in overrides.items() if k in DEFAULT_AUTH_CONFIG})
     merged["password"] = str(merged["password"])
     _write_toml(AUTH_TOML, merged, AUTH_COMMENTS)

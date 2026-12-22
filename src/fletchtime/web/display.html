@@ -41,6 +41,11 @@
     font-size:2.8vw; opacity:0.7; max-width:45vw; text-align:right;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
+  /* Bandeau « son bloqué » : fin, tout en bas, sans masquer le chrono. */
+  #sound-hint {
+    position:absolute; bottom:0; left:0; right:0; text-align:center; display:none;
+    font-size:max(1.6vw, 14px); padding:0.25rem; background:#d1a13d; color:#1a1206;
+  }
   #message {
     position:absolute; bottom:2rem; font-size:4vw; background:rgba(0,0,0,0.6);
     padding:0.5rem 1.2rem; border-radius:10px; display:none;
@@ -100,6 +105,7 @@
     </div>
     <img id="idle-banner" alt="" onerror="this.style.display='none';">
     <div id="message"></div>
+    <div id="sound-hint"></div>
   </div>
 
 <script src="i18n.js"></script>
@@ -281,9 +287,34 @@
   // qui se déclenche plusieurs fois de suite en rafale).
   let resolvedSoundExtension = {};
 
+  // Un seul contexte audio pour toute la page : en créer un par bip finit par
+  // épuiser la limite de certains navigateurs. Son état dit aussi si le
+  // navigateur bloque le son tant que personne n'a touché l'écran.
+  let sharedAudioContext = null;
+  function audioContext() {
+    if (!sharedAudioContext) {
+      sharedAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+      sharedAudioContext.onstatechange = renderSoundHint;
+    }
+    return sharedAudioContext;
+  }
+  function renderSoundHint() {
+    const el = document.getElementById("sound-hint");
+    let blocked = false;
+    try { blocked = soundEnabled && audioContext().state !== "running"; } catch (e) { /* pas d'audio */ }
+    el.textContent = t(currentLanguage, "soundBlocked");
+    el.style.display = blocked ? "block" : "none";
+  }
+  // Un toucher suffit ; le bip confirme que le son sort bien.
+  function unlockSound() {
+    if (!soundEnabled || audioContext().state === "running") return;
+    audioContext().resume().then(() => { beep(880, 0.25); renderSoundHint(); }).catch(() => {});
+  }
+  ["pointerup", "keydown"].forEach((type) => document.addEventListener(type, unlockSound));
+
   function beep(freq, duration) {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioContext();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.frequency.value = freq;
@@ -399,6 +430,7 @@
     ws.onerror = () => ws.close();
   }
   fetchWsPort().then(connect);
+  renderSoundHint();
 
   let extrapolationOrangeFired = false;
   let extrapolationTicksFired = new Set();
@@ -485,6 +517,7 @@
       currentLanguage = payload.language;
       localStorage.setItem("fletchtime_lang", currentLanguage);
       document.getElementById("lane").textContent = t(currentLanguage, "lane") + " " + lane;
+      renderSoundHint();
     }
 
     eventTitleBannerEl.textContent = payload.event_title || "";

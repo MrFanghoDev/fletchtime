@@ -31,7 +31,7 @@ from pathlib import Path
 
 from fletchtime import __version__
 from fletchtime.logging_setup import configure_logging
-from fletchtime.runtime import ServerRuntime
+from fletchtime.runtime import DemarrageImpossible, ServerRuntime
 from fletchtime.server import config_store
 
 # Anciennement des constantes HTTP_PORT/WS_PORT figées ici -- les ports
@@ -281,7 +281,15 @@ def _run_headless(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     _print_banner(local_ip(), data_root, http_port)
 
     runtime = ServerRuntime(str(app_web_dir), str(assets_dir), http_port, ws_port)
-    runtime.start()
+    try:
+        runtime.start()
+    except DemarrageImpossible as exc:
+        print(f"\nDémarrage impossible : {exc}.")
+        print("FletchTime tourne peut-être déjà ; sinon choisis d'autres ports avec")
+        print("--http-port et --ws-port.")
+        print(f"Cannot start: port {exc.port} is unavailable. FletchTime may already be")
+        print("running; otherwise pick other ports with --http-port and --ws-port.")
+        raise SystemExit(1) from exc
 
     stop_event = threading.Event()
     if sys.platform != "win32":

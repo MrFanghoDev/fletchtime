@@ -14,12 +14,23 @@ this module existed.
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 from http.server import ThreadingHTTPServer
 
 from fletchtime.server.http_static import start_http_server
 from fletchtime.server.match_server import MatchServer
 from fletchtime.server.ws_server import run_ws_server
+
+logger = logging.getLogger("fletchtime.server")
+
+
+class DemarrageImpossible(RuntimeError):
+    """Un des deux ports n'a pas pu être ouvert (en général déjà utilisé)."""
+
+    def __init__(self, port: int, cause: BaseException | None) -> None:
+        self.port = port
+        super().__init__(f"port {port} indisponible ({cause})")
 
 
 class ServerRuntime:
@@ -47,43 +58,67 @@ class ServerRuntime:
         self._ws_loop: asyncio.AbstractEventLoop | None = None
         self._ws_stop_event: asyncio.Event | None = None
         self._ws_ready = threading.Event()
+        self._ws_error: Exception | None = None
 
     @property
     def is_running(self) -> bool:
-        return self._http_thread is not None and self._http_thread.is_alive()
+        # Les DEUX serveurs : sans le WebSocket, les pages s'ouvrent mais
+        # aucun écran ne reçoit le chrono.
+        return all(
+            thread is not None and thread.is_alive()
+            for thread in (self._http_thread, self._ws_thread)
+        )
 
     def start(self) -> None:
         """No-op if already running -- safe to call defensively (e.g. a
         GUI's "Démarrer" button handler doesn't need to separately check
-        state first)."""
+        state first). Lève :class:`DemarrageImpossible` si un port est pris,
+        sans rien laisser tourner à moitié."""
         if self.is_running:
             return
 
-        self._httpd = start_http_server(
-            self.app_web_dir, self.http_port, self.assets_dir, self.ws_port, self.match_server
-        )
+        self.stop()  # nettoie un serveur dont une moitié se serait arrêtée
+        try:
+            self._httpd = start_http_server(
+                self.app_web_dir, self.http_port, self.assets_dir, self.ws_port, self.match_server
+            )
+        except OSError as exc:
+            raise DemarrageImpossible(self.http_port, exc) from exc
         self._http_thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._http_thread.start()
 
         self._ws_ready.clear()
+        self._ws_error = None
         self._ws_thread = threading.Thread(target=self._run_ws_loop, daemon=True)
         self._ws_thread.start()
-        # Attend que la boucle asyncio du thread WS soit prête avant de
-        # rendre la main -- évite une fenêtre où stop() pourrait être
-        # appelé avant que self._ws_loop/_ws_stop_event n'existent.
+        # Attend que le port WebSocket soit réellement ouvert (ou refusé)
+        # avant de rendre la main.
         self._ws_ready.wait(timeout=5)
+        if self._ws_error is not None:
+            erreur = self._ws_error
+            self.stop()
+            raise DemarrageImpossible(self.ws_port, erreur) from erreur
 
     def _run_ws_loop(self) -> None:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         self._ws_loop = loop
         self._ws_stop_event = asyncio.Event()
-        self._ws_ready.set()
         try:
             loop.run_until_complete(
-                run_ws_server(self.ws_port, self._ws_stop_event, self.match_server, self.http_port)
+                run_ws_server(
+                    self.ws_port,
+                    self._ws_stop_event,
+                    self.match_server,
+                    self.http_port,
+                    on_ready=self._ws_ready.set,
+                )
             )
+        except Exception as exc:
+            self._ws_error = exc
+            logger.error("Serveur temps réel arrêté : %s", exc)
         finally:
+            self._ws_ready.set()
             loop.close()
 
     def stop(self, timeout: float = 5.0) -> None:
@@ -99,7 +134,10 @@ class ServerRuntime:
             self._httpd = None
 
         if self._ws_loop is not None and self._ws_stop_event is not None:
-            self._ws_loop.call_soon_threadsafe(self._ws_stop_event.set)
+            try:
+                self._ws_loop.call_soon_threadsafe(self._ws_stop_event.set)
+            except RuntimeError:
+                pass  # boucle déjà fermée : le serveur s'était arrêté seul
 
         if self._http_thread is not None:
             self._http_thread.join(timeout=timeout)

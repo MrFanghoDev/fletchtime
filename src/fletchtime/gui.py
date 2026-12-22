@@ -55,7 +55,7 @@ from fletchtime.__main__ import (
     local_ip,
 )
 from fletchtime.logging_setup import configure_logging
-from fletchtime.runtime import ServerRuntime
+from fletchtime.runtime import DemarrageImpossible, ServerRuntime
 from fletchtime.server import config_store
 
 SECTIONS = ["accueil", "affichage", "reseau", "statut_technique", "journal", "aide"]
@@ -125,6 +125,7 @@ _TRANSLATIONS = {
         "helpLogDesc": "Historique des commandes reçues, connexions/déconnexions et erreurs -- utile pour comprendre après coup ce qui s'est passé.",
         "status_stopped": "Serveur arrêté",
         "status_running": "Serveur en cours -- {ip}",
+        "status_port_refused": "Port {port} déjà utilisé",
         "log_title": "Journal",
         "club_data": "Données du club :",
         "addressCaption": "Adresse :",
@@ -188,6 +189,7 @@ _TRANSLATIONS = {
         "helpLogDesc": "History of received commands, connections/disconnections and errors -- useful to understand what happened afterwards.",
         "status_stopped": "Server stopped",
         "status_running": "Server running -- {ip}",
+        "status_port_refused": "Port {port} already in use",
         "log_title": "Log",
         "club_data": "Club data:",
         "addressCaption": "Address:",
@@ -343,6 +345,8 @@ class FletchTimeApp(ctk.CTk):
         self.log_lines: list[str] = []
         self.tech_status_data: dict | None = None
         self.section_active = "accueil"
+
+        self.port_refuse: int | None = None
 
         self.data_root = _data_root()
         self.app_web_dir = _app_web_dir()
@@ -898,8 +902,15 @@ class FletchTimeApp(ctk.CTk):
     def _start_server(self) -> None:
         if self.runtime.is_running:
             return
-        self.runtime.start()
+        self._demarrer_runtime()
         self._refresh_status()
+
+    def _demarrer_runtime(self) -> None:
+        self.port_refuse = None
+        try:
+            self.runtime.start()
+        except DemarrageImpossible as exc:
+            self.port_refuse = exc.port
 
     def _stop_server(self) -> None:
         if not self.runtime.is_running:
@@ -911,6 +922,9 @@ class FletchTimeApp(ctk.CTk):
         running = self.runtime.is_running
         couleur = "#2fb344" if running else "gray50"
         texte = self._t("status_running", ip=local_ip()) if running else self._t("status_stopped")
+        if not running and self.port_refuse is not None:
+            couleur = "#d6534a"
+            texte = self._t("status_port_refused", port=self.port_refuse)
 
         self.barre_status_dot.configure(text_color=couleur)
         self.barre_status_label.configure(text=texte)
@@ -1009,7 +1023,7 @@ class FletchTimeApp(ctk.CTk):
             str(self.app_web_dir), str(self.assets_dir), self.http_port, self.ws_port
         )
         if was_running:
-            self.runtime.start()
+            self._demarrer_runtime()
 
         self.network_status_label.configure(text=self._t("networkApplied"), text_color="#2fb344")
         self._refresh_status()

@@ -13,12 +13,15 @@ import asyncio
 import hmac
 import json
 import logging
+import secrets
 import time
 from collections import deque
 from dataclasses import asdict, dataclass, field, replace
 
 from fletchtime.engine import (
+    FlintConfig,
     FlintMode,
+    IndoorConfig,
     IndoorMode,
     MatchEngine,
     MatchState,
@@ -124,7 +127,13 @@ class MatchServer:
         # Pack de sons actif + nombre de secondes du décompte final, tous
         # deux diffusés à tous les écrans -- chargés une fois au démarrage,
         # mis à jour via save_config("app", ...).
-        _app_config = config_store.load_app_config()
+        # Réglages illisibles, par fichier -- diffusés au poste de contrôle.
+        self._erreurs_reglages: dict[str, str] = {}
+        self._charger_reglage(config_store.load_indoor_config)
+        self._charger_reglage(config_store.load_flint_config)
+        _app_config = self._charger_reglage(config_store.load_app_config) or dict(
+            config_store.DEFAULT_APP_CONFIG
+        )
         self._sound_pack: str = _app_config["sound_pack"]
         self._countdown_tick_seconds: int = _app_config["countdown_tick_seconds"]
         # Couleurs de fond par phase, diffusées à tous les écrans -- mêmes
@@ -142,7 +151,10 @@ class MatchServer:
         # configuration -- vide = aucune protection (comportement historique
         # inchangé). Chargé une fois au démarrage, mis à jour via
         # save_config("auth", ...).
-        self._password: str = config_store.load_auth_config()["password"]
+        # Fichier illisible : on ferme (mot de passe aléatoire) plutôt que
+        # d'ouvrir le contrôle à tout le monde sans prévenir.
+        _auth = self._charger_reglage(config_store.load_auth_config)
+        self._password: str = _auth["password"] if _auth else secrets.token_hex(16)
         # Connexions ayant fourni le bon mot de passe (voir action
         # "authenticate") -- par connexion, pas persistant : rouvrir la page
         # (nouvelle connexion WebSocket) redemande le mot de passe.
@@ -152,6 +164,16 @@ class MatchServer:
         # en dernier, une fois _countdown_tick_seconds chargé ci-dessus
         # (nécessaire pour reconstruire le moteur).
         self._try_restore_from_snapshot()
+
+    def _charger_reglage(self, charger):
+        """Résultat de ``charger()``, ou ``None`` si le fichier est invalide
+        (l'erreur est alors retenue et journalisée)."""
+        try:
+            return charger()
+        except config_store.ReglagesInvalides as exc:
+            self._erreurs_reglages[exc.fichier] = exc.raison
+            logger.error("Réglages invalides -- %s", exc)
+            return None
 
     # -- connection lifecycle ---------------------------------------------
 
@@ -236,6 +258,7 @@ class MatchServer:
         # Idem pour « Annuler » : sans réponse, un appui sans rien à annuler
         # semblerait ne rien faire.
         undo_reply: dict | None = None
+        start_reply: dict | None = None
 
         en_urgence = self.engine is not None and self.engine.in_emergency
         if en_urgence and action in ACTIONS_BLOQUEES_EN_URGENCE:
@@ -259,8 +282,9 @@ class MatchServer:
                         IndoorMode(cfg), countdown_tick_seconds=self._countdown_tick_seconds
                     )
                     self._current_mode_kind = "indoor"
-                except ValueError:
-                    pass  # invalid turn_mode from a malformed command -- ignore
+                    self._erreurs_reglages.pop("indoor.toml", None)
+                except (ValueError, TypeError) as exc:
+                    start_reply = self._refus_demarrage("indoor.toml", exc)
             elif action == "start_flint":
                 try:
                     base = config_store.load_flint_config()
@@ -274,8 +298,9 @@ class MatchServer:
                         FlintMode(cfg), countdown_tick_seconds=self._countdown_tick_seconds
                     )
                     self._current_mode_kind = "flint"
-                except ValueError:
-                    pass  # invalid turn_mode from a malformed command -- ignore
+                    self._erreurs_reglages.pop("flint.toml", None)
+                except (ValueError, TypeError) as exc:
+                    start_reply = self._refus_demarrage("flint.toml", exc)
             elif action == "register_display":
                 lane = str(data.get("lane", "")).strip()
                 if lane and websocket is not None:
@@ -340,12 +365,24 @@ class MatchServer:
             # d'effacement séparée n'est nécessaire ici.
             self._save_snapshot()
 
+        if start_reply is not None:
+            await self._reply(websocket, start_reply)
         if goto_reply is not None and websocket is not None:
             await self._reply(websocket, goto_reply)
         if undo_reply is not None and websocket is not None:
             await self._reply(websocket, undo_reply)
 
         await self.broadcast_state()
+
+    def _refus_demarrage(self, fichier: str, exc: Exception) -> dict:
+        """Démarrer avec des durées par défaut que personne n'a choisies
+        serait pire que ne pas démarrer : on refuse, et on dit pourquoi."""
+        raison = str(exc)
+        if isinstance(exc, config_store.ReglagesInvalides):
+            fichier, raison = exc.fichier, exc.raison
+            self._erreurs_reglages[fichier] = raison
+        logger.error("Démarrage refusé -- %s : %s", fichier, raison)
+        return {"type": "start_result", "ok": False, "file": fichier, "error": raison}
 
     def _goto(self, data: dict) -> dict:
         """Exécute un ``goto`` et renvoie la réponse à adresser à son seul
@@ -408,9 +445,14 @@ class MatchServer:
             if action == "get_config":
                 reply: dict[str, object] = {
                     "type": "config",
-                    "indoor": asdict(config_store.load_indoor_config()),
-                    "flint": asdict(config_store.load_flint_config()),
-                    "app": config_store.load_app_config(),
+                    "indoor": asdict(
+                        self._charger_reglage(config_store.load_indoor_config) or IndoorConfig()
+                    ),
+                    "flint": asdict(
+                        self._charger_reglage(config_store.load_flint_config) or FlintConfig()
+                    ),
+                    "app": self._charger_reglage(config_store.load_app_config)
+                    or dict(config_store.DEFAULT_APP_CONFIG),
                     "auth": {"password_set": bool(self._password)},
                 }
             else:
@@ -458,6 +500,8 @@ class MatchServer:
                     except (ValueError, TypeError) as exc:
                         reply["ok"] = False
                         reply["error"] = str(exc)
+        if reply.get("ok"):
+            self._erreurs_reglages.pop(f"{reply['mode']}.toml", None)
         await self._reply(websocket, reply)
         if reply.get("ok") and reply.get("mode") == "app":
             # Le pack de sons s'applique immédiatement à tous les écrans déjà
@@ -720,5 +764,6 @@ class MatchServer:
             # Ce que « Annuler » annulerait ("next", "stop", "restart",
             # "goto") ou None -- les pages grisent le bouton quand il n'y a
             # rien à annuler et affichent ce qui serait défait.
+            "config_errors": self._erreurs_reglages,
             "undo_action": self.engine.undo_action() if self.engine is not None else None,
         }

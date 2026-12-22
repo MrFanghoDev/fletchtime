@@ -150,6 +150,7 @@
   </div>
 
   <div class="page">
+    <div id="config-errors" role="alert" style="display:none; color:var(--red); font-weight:600; position:relative; z-index:200; background:var(--surface); border:2px solid var(--red); border-radius:10px; padding:0.8rem 1rem"></div>
     <p id="offline-line" role="alert" style="display:none; margin:0; color:var(--red); font-weight:600"></p>
     <a class="back" href="control.html" data-i18n="configBack">← Retour au contrôle</a>
     <h1><img src="logo.svg" alt=""><span data-i18n="configTitle">Configuration</span></h1>
@@ -440,6 +441,16 @@
     el.style.display = offline ? "block" : "none";
   }
 
+  // Fichiers de réglages illisibles, signalés par le serveur.
+  function renderConfigErrors(errors) {
+    const el = document.getElementById("config-errors");
+    const names = Object.keys(errors || {});
+    el.style.display = names.length ? "block" : "none";
+    el.textContent = names.map((name) =>
+      t(currentLanguage, name === "auth.toml" ? "configFileErrorAuth" : "configFileError")
+        .replace("{file}", name).replace("{error}", errors[name])).join(" ");
+  }
+
   function connect() {
     ws = new WebSocket("ws://" + location.hostname + ":" + wsPort);
     ws.onopen = () => { setOffline(false); send({action: "get_config"}); };
@@ -479,6 +490,7 @@
         }
         if (data.auth) updateAuthHint(data.auth.password_set);
       } else if (data.type === "state") {
+        renderConfigErrors(data.config_errors);
         if (data.auth_required && !isAuthenticated) {
           document.getElementById("auth-overlay").classList.add("visible");
         } else if (!data.auth_required) {

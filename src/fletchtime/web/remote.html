@@ -454,6 +454,10 @@
         }
         return;
       }
+      if (data.type === "start_result") {
+        showToast(t(currentLanguage, "configFileError").replace("{file}", data.file).replace("{error}", data.error));
+        return;
+      }
       if (data.type === "undo_result") {
         if (data.ok) {
           showToast(t(currentLanguage, "undoDone") + " : " + t(currentLanguage, "undoWhat_" + data.action), "ok");

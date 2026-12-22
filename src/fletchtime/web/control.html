@@ -332,6 +332,7 @@
   <div id="disconnect-banner"><span class="dot"></span><span id="disconnect-banner-text"></span></div>
 
   <div class="page">
+    <div id="config-errors" role="alert" style="display:none; color:var(--red); font-weight:600; position:relative; z-index:200; background:var(--surface); border:2px solid var(--red); border-radius:10px; padding:0.8rem 1rem"></div>
 
     <!-- Panneau signature : moniteur en direct -->
     <div class="monitor-panel">
@@ -738,6 +739,16 @@
   let previousMatchIsRunning = false;
   let isAuthenticated = false;
 
+  // Fichiers de réglages illisibles, signalés par le serveur.
+  function renderConfigErrors(errors) {
+    const el = document.getElementById("config-errors");
+    const names = Object.keys(errors || {});
+    el.style.display = names.length ? "block" : "none";
+    el.textContent = names.map((name) =>
+      t(currentLanguage, name === "auth.toml" ? "configFileErrorAuth" : "configFileError")
+        .replace("{file}", name).replace("{error}", errors[name])).join(" ");
+  }
+
   function connect() {
     ws = new WebSocket("ws://" + location.hostname + ":" + wsPort);
 
@@ -785,6 +796,7 @@
         return;
       }
       if (data.type === "state") {
+        renderConfigErrors(data.config_errors);
         // Affiche la fenêtre de connexion dès qu'un mot de passe est requis
         // et que cette session ne s'est pas encore authentifiée -- avant
         // même la première tentative d'action protégée.

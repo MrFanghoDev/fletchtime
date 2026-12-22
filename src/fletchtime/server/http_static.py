@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import json
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -120,6 +121,12 @@ class _DualRootHandler(SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
 
+class _Serveur(ThreadingHTTPServer):
+    # Sous Windows, SO_REUSEADDR laisse deux programmes ouvrir le même port
+    # sans erreur : un second FletchTime semblerait démarrer normalement.
+    allow_reuse_address = sys.platform != "win32"
+
+
 def start_http_server(
     directory: str,
     port: int,
@@ -156,4 +163,4 @@ def start_http_server(
         ws_port=resolved_ws_port,
         match_server=match_server,
     )
-    return ThreadingHTTPServer(("0.0.0.0", port), handler)
+    return _Serveur(("0.0.0.0", port), handler)

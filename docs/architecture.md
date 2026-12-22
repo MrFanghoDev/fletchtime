@@ -541,6 +541,23 @@ servie par ce FletchTime (même adresse, même port HTTP, adresse IP ou nom loca
 Derrière un proxy ou un vrai nom de domaine, il faudrait une liste d'origines
 autorisées : pas prévue tant que personne n'en a besoin.
 
+## Réglages abîmés, port pris, son bloqué (ticket #23)
+
+- **Réglages illisibles** (`config_store.ReglagesInvalides`, qui nomme le fichier) :
+  - `indoor.toml` / `flint.toml` : le match **ne démarre pas** et la page dit
+    pourquoi. Démarrer avec des durées par défaut que personne n'a choisies serait
+    pire ;
+  - `app.toml` / `gui.toml` : valeurs par défaut, FletchTime démarre ;
+  - `auth.toml` : contrôle **verrouillé** (mot de passe aléatoire), jamais ouvert ;
+  - l'état diffusé porte `config_errors` ; enregistrer depuis la page de
+    configuration répare le fichier. La marque BOM est acceptée.
+- **Port déjà pris** : `ServerRuntime.start()` attend que les deux ports soient
+  ouverts, sinon arrête tout et lève `DemarrageImpossible`. La fenêtre affiche
+  « Port N déjà utilisé » ; en mode terminal, message et code de sortie 1.
+- **Son bloqué** : les navigateurs refusent le son tant que personne n'a touché la
+  page. `display.html` lit l'état d'un `AudioContext` unique, affiche un bandeau, et
+  un toucher débloque le son avec un bip de confirmation.
+
 ## Résilience de la boucle de décompte
 
 `MatchServer.tick_loop()` capture désormais toute exception imprévue en
