@@ -1,5 +1,5 @@
 """Plays back the ordered list of :class:`Step` produced by a
-:class:`ShootingMode`, exposing the controls a DOS (Director Of Shooting)
+:class:`ShootingMode`, exposing the controls the timing officer
 needs: regular ticking, manual advance, stop, restart, jump to a specific
 end, emergency stop/resume, temporary pause.
 
@@ -189,7 +189,7 @@ class MatchEngine:
         return self.current_state
 
     def next(self) -> MatchState:
-        """Manual advance, as if the DOS pressed the "next" button. This is
+        """Manual advance, as if the timing officer pressed the "next" button. This is
         how a PAUSE step (end of a volée, arrows being retrieved) is left:
         pressing next starts the following volée's preparation time."""
         if not self._emergency:
@@ -204,7 +204,7 @@ class MatchEngine:
     def stop(self) -> MatchState:
         """Hard stop: end the current match right now, regardless of where
         it is in the sequence. Distinct from :meth:`emergency` (which can
-        be resumed) -- this is a deliberate abandon/cancel by the DOS."""
+        be resumed) -- this is a deliberate abandon/cancel by the timing officer."""
         if not self._finished:
             self._remember("stop")
         self._finished = True
@@ -237,7 +237,7 @@ class MatchEngine:
         relay repeats the whole unit, so volée 3 exists once per relay.
         Leave ``turn`` empty to match the first occurrence regardless of
         relay. Lands on the PAUSE step immediately preceding it when one
-        exists -- more practical for the DOS: the screen already previews
+        exists -- more practical for the timing officer: the screen already previews
         the target end/distance, and the countdown only actually starts
         once ``next()`` is pressed. Falls back to the shooting step itself
         when there is no preceding pause (e.g. the very first step of the
@@ -372,7 +372,7 @@ class MatchEngine:
         return self.current_state
 
     def resume(self, adjusted_time_left: float | None = None) -> MatchState:
-        """Recover from emergency. ``adjusted_time_left`` lets the DOS
+        """Recover from emergency. ``adjusted_time_left`` lets the timing officer
         compensate the archers for time lost, per FFTL rules on equipment
         failure."""
         if self._emergency:

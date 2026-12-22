@@ -59,11 +59,19 @@ class TestServeur(unittest.IsolatedAsyncioTestCase):
         await self.serveur.register(bloque)
         await self.serveur.register(self.sain)
         await self._cmd("start_indoor")
-        debut = time.monotonic()
         avant = len(self.sain.recus)
-        for _ in range(20):
-            await self.serveur.broadcast_state()
-        self.assertLess(time.monotonic() - debut, 0.5)
+
+        async def diffuser() -> None:
+            for _ in range(20):
+                await self.serveur.broadcast_state()
+
+        # Pas de durée mesurée (une machine chargée fausserait le test) : avec
+        # ces délais, attendre le client bloqué une seule fois durerait une heure.
+        with (
+            mock.patch.object(match_server, "ATTENTE_ENVOI", 3600),
+            mock.patch.object(match_server, "DELAI_CLIENT_BLOQUE", 3600),
+        ):
+            await asyncio.wait_for(diffuser(), timeout=30)
         self.assertEqual(len(self.sain.recus) - avant, 20)
 
     async def test_un_client_bloque_finit_deconnecte(self) -> None:

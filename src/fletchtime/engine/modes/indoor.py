@@ -144,7 +144,7 @@ class IndoorMode(ShootingMode):
             has_next_end = global_end_index < total_global_ends
             if has_next_end:
                 # Fin de volée (tous les relais ont tiré) : récupération
-                # des flèches, pas de décompte. Le DOS déclenche la volée
+                # des flèches, pas de décompte. Le responsable du chronométrage déclenche la volée
                 # suivante manuellement (next()). La distance affichée
                 # pendant le ramassage est déjà celle de la volée suivante.
                 next_index = global_end_index + 1

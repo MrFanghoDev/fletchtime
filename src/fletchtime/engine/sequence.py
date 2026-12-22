@@ -21,7 +21,7 @@ class Step:
     """One timed segment of a match sequence.
 
     ``duration`` is normally a number of seconds. It can also be ``None``,
-    meaning "wait here indefinitely until the DOS presses next" -- used for
+    meaning "wait here indefinitely until the timing officer presses next" -- used for
     the PAUSE step inserted between volées, where archers retrieve arrows
     at their own pace.
 

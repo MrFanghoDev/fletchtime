@@ -12,6 +12,10 @@ les phases de préparation et de repos, les sons qui rythment le
 concours, sur autant d'écrans que nécessaire. Gratuit, open source, né
 des besoins d'un club.
 
+Dans toute la documentation, le **responsable du chronométrage** est la personne qui
+tient le poste de contrôle ou la télécommande : elle démarre les volées, met en pause
+et déclenche l'urgence.
+
 ## Pourquoi s'en servir
 
 ::::{grid} 2

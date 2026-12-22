@@ -19,7 +19,7 @@ class Phase(StrEnum):
     - ``GREEN`` -- main shooting time.
     - ``ORANGE`` -- warning period near the end of shooting time.
     - ``PAUSE`` -- end of a volée: archers retrieve arrows, no countdown.
-      The engine waits here indefinitely until the DOS manually starts
+      The engine waits here indefinitely until the timing officer manually starts
       the next volée (``MatchEngine.next()``).
     - ``EMERGENCY`` -- danger signal, clock frozen, must be explicitly resumed.
     - ``FINISHED`` -- sequence exhausted, nothing left to shoot.

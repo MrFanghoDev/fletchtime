@@ -12,7 +12,7 @@ name: Distribution (paquet Python, exécutables)
 # par un runner de la plateforme correspondante (windows-latest,
 # ubuntu-latest). macOS retiré de la matrice après plusieurs tentatives de
 # correction infructueuses sur un bug d'empaquetage reproductible -- voir
-# docs/dev-guide/index.md pour le détail complet de l'investigation.
+# docs/dev-guide/historique.md pour le détail complet de l'investigation.
 #
 # ATTENTION -- configuration externe liée au NOM DE CE FICHIER : PyPI et
 # TestPyPI valident le Trusted Publisher (OIDC) en comparant le nom exact
@@ -161,7 +161,7 @@ jobs:
       fail-fast: false  # une plateforme qui échoue ne doit pas annuler les
                          # autres -- important pour comparer leurs résultats
                          # en cas de souci d'empaquetage spécifique à l'une
-                         # d'elles (voir docs/dev-guide/index.md)
+                         # d'elles (voir docs/dev-guide/historique.md)
       matrix:
         include:
           - os: windows-latest

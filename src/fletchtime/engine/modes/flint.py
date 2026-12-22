@@ -157,7 +157,7 @@ class FlintMode(ShootingMode):
             if i + 1 < len(end_blocks):
                 # Fin de volée (ou fin du passage d'un relais) : récupération
                 # des flèches / changement de relais, pas de décompte. Le
-                # DOS déclenche la suite manuellement (next()).
+                # responsable du chronométrage déclenche la suite manuellement (next()).
                 next_step = end_blocks[i + 1][0]
                 steps.append(
                     Step(

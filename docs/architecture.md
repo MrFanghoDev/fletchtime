@@ -433,12 +433,12 @@ vie que la fenêtre pilote (`ServerRuntime`) est testée pour de vrai
 (voir `tests/test_runtime.py` : démarrage, requête HTTP réelle, arrêt,
 vérification que le port est bien libéré, redémarrage sur le même
 port) -- voir aussi le piège PyInstaller/`customtkinter` documenté dans
-{doc}`dev-guide/index`.
+{doc}`dev-guide/historique`.
 ```
 
 ## Télécommande (`remote.html`)
 
-Page plein écran à gros boutons pour le marshal, qui a déjà l'œil sur l'écran du
+Page plein écran à gros boutons pour le responsable du chronométrage, qui a déjà l'œil sur l'écran du
 chrono : elle sert seulement à **commander**, pas à surveiller. On y accède par
 le bouton « 📱 Télécommande » du poste de contrôle (seule modification de cette
 page) ; « ← Contrôle » y ramène. Aucun serveur ni protocole nouveau : elle parle

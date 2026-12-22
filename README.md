@@ -75,7 +75,7 @@ propre.)
 **Pas d'exécutable macOS pour l'instant** : après plusieurs tentatives de
 correction infructueuses sur un bug d'empaquetage reproductible
 (`ModuleNotFoundError` au lancement), retiré de la matrice de build --
-voir `docs/dev-guide/index.md` pour le détail de l'investigation. Sur
+voir `docs/dev-guide/historique.md` pour le détail de l'investigation. Sur
 macOS, installe via `pip install fletchtime` (option 1 ci-dessus) en
 attendant.
 

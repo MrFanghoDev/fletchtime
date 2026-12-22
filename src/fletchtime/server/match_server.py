@@ -124,12 +124,12 @@ class MatchServer:
         # Messages ciblés sur une seule lane -- prennent le pas sur le
         # message global pour cette lane précise si les deux sont définis.
         self._lane_messages: dict[str, str] = {}
-        # Langue de diffusion pour les écrans -- choisie par le DOS, envoyée
+        # Langue de diffusion pour les écrans -- choisie par le responsable du chronométrage, envoyée
         # à tous les clients (control + display) pour que les libellés
         # statiques (phase, série/volée, etc.) s'affichent dans la bonne langue.
         self._language: str = "fr"
         # Titre de l'événement (ex. "Concours FFTL Indoor -- Février 2026"),
-        # choisi par le DOS, affiché en permanence sur les écrans -- persiste
+        # choisi par le responsable du chronométrage, affiché en permanence sur les écrans -- persiste
         # à travers les matchs, contrairement au message ponctuel.
         self._event_title: str | None = None
         # Lane déclarée par chaque écran d'affichage à la connexion (voir

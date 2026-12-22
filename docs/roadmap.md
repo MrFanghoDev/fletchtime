@@ -35,7 +35,7 @@ d'apprentissage : livrés et utilisables.
 
 - **Application installable (PWA)** : pas utile pour l'usage réel du club.
 - **Exécutable macOS** : bug d'empaquetage jamais résolu, sans machine pour le
-  reproduire ; `pip install fletchtime` fonctionne. Voir {doc}`dev-guide/index`.
+  reproduire ; `pip install fletchtime` fonctionne. Voir {doc}`dev-guide/historique`.
 - **Documentation versionnée en ligne** : chaque Release contient l'archive de sa doc.
 - **Serveur sur Android sans Pydroid** : les téléphones servent d'écrans, un PC héberge.
 - **HTTPS et liste blanche d'adresses** : disproportionnés sur un réseau de concours.

@@ -353,7 +353,7 @@
     if (offline) $("disconnect-banner-text").textContent = t(currentLanguage, "disconnectBannerText");
   }
 
-  // Une ligne suffit : le marshal a déjà l'œil sur l'écran du chrono, c'est
+  // Une ligne suffit : le responsable du chronométrage a déjà l'œil sur l'écran du chrono, c'est
   // juste de quoi confirmer que la télécommande voit le même match.
   function renderStateLine() {
     const line = $("state-line");
@@ -397,7 +397,7 @@
 
   // --- envoi ----------------------------------------------------------------
   // Un appui sur une connexion coupée ne doit jamais être muet : sans retour,
-  // le marshal croirait avoir lancé la volée alors que rien n'est parti.
+  // le responsable du chronométrage croirait avoir lancé la volée alors que rien n'est parti.
   function press(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(obj));

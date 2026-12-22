@@ -34,6 +34,7 @@ roadmap
 remerciements
 user-guide/index
 dev-guide/index
+dev-guide/historique
 api-reference
 ```
 
@@ -73,7 +74,7 @@ développeur.
 ```{note}
 Cette documentation en ligne correspond à la dernière **version publiée**
 (dernier tag) -- elle ne se met plus à jour à chaque commit de `main`
-(voir {doc}`dev-guide/index` pour pourquoi : GitHub Pages ignore un
+(voir {doc}`dev-guide/historique` pour pourquoi : GitHub Pages ignore un
 second déploiement pour un commit déjà déployé, ce qui posait justement
 problème quand la doc se reconstruisait à chaque push). **La
 documentation correspondant exactement à une version précédente est

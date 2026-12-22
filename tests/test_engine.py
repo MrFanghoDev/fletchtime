@@ -96,7 +96,7 @@ class TestMatchEngineManualControl(unittest.TestCase):
         self.assertEqual(state.phase, Phase.PAUSE)
         self.assertEqual(state.end_number, 2)
 
-        state = engine.next()  # DOS starts end 2
+        state = engine.next()  # timing officer starts end 2
         self.assertEqual(state.end_number, 2)
         self.assertEqual(state.phase, Phase.RED)
 
@@ -501,7 +501,7 @@ class TestMatchEngineStopRestartGoto(unittest.TestCase):
         self.assertEqual(state.end_number, 3)
         self.assertEqual(state.distance_label, "30 yards")
 
-        # DOS presses next() when ready -- that's what actually starts it
+        # timing officer presses next() when ready -- that's what actually starts it
         state = engine.next()
         self.assertEqual(state.phase, Phase.RED)
         self.assertEqual(state.end_number, 3)

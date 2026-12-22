@@ -1183,7 +1183,7 @@ def _hide_console_on_windows() -> None:
     ``console=True``) plutôt que de la supprimer complètement à la
     construction : si ce module échoue à s'importer (ex. `customtkinter`
     cassé), ``fletchtime.__main__.main`` retombe sur le mode terminal --
-    sans console du tout, ce repli serait invisible et le DOS n'aurait
+    sans console du tout, ce repli serait invisible et le responsable du chronométrage n'aurait
     aucun moyen de savoir si le serveur tourne réellement. Cacher la
     console seulement APRÈS un lancement réussi de la fenêtre donne le
     meilleur des deux : rendu soigné quand tout va bien, filet de sécurité

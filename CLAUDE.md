@@ -52,7 +52,7 @@ mode `--headless` si absente), déployé sur un réseau local multi-écrans.
   rendait l'ancien logiciel de référence, ArcheryClock, difficile à
   maintenir -- raison d'être de la réécriture).
 
-## Pièges déjà documentés (voir `docs/dev-guide/index.md` pour le détail)
+## Pièges déjà documentés (voir `docs/dev-guide/historique.md` pour le détail)
 
 - **PyInstaller 6.0+ / `--onedir` : layout `_internal/` (défaut).**
   L'archive n'expose que l'exécutable et `_internal/` (pages `web/`,

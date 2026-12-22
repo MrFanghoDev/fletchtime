@@ -674,7 +674,7 @@ const TRANSLATIONS = {
     remotePhaseEmergency: "EMERGENCY",
     remotePhaseFinished: "Finished",
     remotePhaseWait: "Waiting",
-    authDescRemote: "This remote is protected -- ask the timekeeper for the password.",
+    authDescRemote: "This remote is protected -- ask the timing officer for the password.",
     messagePlaceholder: "Message to display on screens...",
     send: "Send",
     clear: "Clear",
