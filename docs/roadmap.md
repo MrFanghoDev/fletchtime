@@ -25,6 +25,8 @@ d'apprentissage : livrés et utilisables.
 
 ## À améliorer
 
+- **Première utilisation en concours** : jusqu'ici, seulement de petites parties avec
+  quelques archers.
 - Essais sur de vrais téléphones en veille et sous Windows.
 - Code commun aux pages web (connexion, mot de passe), aujourd'hui recopié.
 - `MatchServer.handle_command` à découper.

@@ -3,7 +3,7 @@
 <!-- sphinx-include-start -->
 
 FletchTime doit beaucoup aux membres du club (Les Archers
-Libres de Fontaine le Port) qui ont testé l'outil en conditions réelles,
+Libres de Fontaine le Port) qui ont essayé l'outil sur de petites parties,
 remonté des bugs, et proposé des idées qui ont façonné le projet au fil
 de son développement.
 

@@ -87,7 +87,7 @@ pour l'améliorer. Voir aussi le [code de conduite](CODE_OF_CONDUCT.md).
 # Contributing to FletchTime
 
 Thanks for your interest in FletchTime! This project started from a club's
-real-world use (Les Aigles 77 / Archers Libres de Fontaine le Port),
+own needs (Les Aigles 77 / Archers Libres de Fontaine le Port),
 published open source under [GPL-3.0-or-later](LICENSE) to be useful to
 other clubs and to the FFTL federation. The contribution process is kept
 deliberately simple.

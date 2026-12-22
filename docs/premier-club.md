@@ -10,7 +10,7 @@ FletchTime est un logiciel de chronométrage pour les compétitions
 d'archerie FFTL (Indoor et Flint) : il gère le décompte du temps de tir,
 les phases de préparation et de repos, les sons qui rythment le
 concours, sur autant d'écrans que nécessaire. Gratuit, open source, né
-de l'usage réel d'un club.
+des besoins d'un club.
 
 ## Pourquoi s'en servir
 
@@ -33,8 +33,8 @@ matériel spécialisé à acheter.
 :::
 
 :::{grid-item-card} 🔌 Résiste aux coupures et aux plantages
-Le chrono ne perd pas le fil, la reprise se fait sans intervention
-manuelle -- voir {doc}`architecture` pour le détail technique.
+Les écrans continuent de décompter pendant une coupure courte, puis se
+recalent seuls -- voir {doc}`architecture` pour le détail technique.
 :::
 
 ::::
@@ -76,11 +76,13 @@ Question légitime avant de l'utiliser en compétition officielle :
 
 - **Open source** : le code est public, inspectable par qui veut --
   rien de caché.
-- **Testé en conditions réelles de concours**, pas seulement "ça
-  compile" -- voir {doc}`roadmap` pour l'historique des versions et ce
-  qui a été vérifié en pratique.
-- **Récupère après un plantage ou un redémarrage du serveur** sans
-  perdre la progression du match en cours.
+- **Pas encore utilisé en concours.** À ce jour (décembre 2026), il a été essayé
+  par quelques archers sur de petites parties, et par des tests automatiques à
+  chaque modification. Pour une première compétition, fais une répétition
+  complète avec ton matériel, et garde un chronomètre et un sifflet en secours.
+- **Reprend le match après un plantage ou un redémarrage**, si la coupure
+  est courte. Sinon, « Aller à une volée précise » permet de repartir au bon
+  endroit.
 - Reste un projet de club, sans obligation de résultat ni support
   garanti -- voir la
   [licence](https://github.com/MrFanghoDev/fletchtime/blob/master/LICENSE)
