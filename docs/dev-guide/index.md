@@ -34,6 +34,18 @@ pour tourner directement depuis Pydroid) :
 python3 run_tests.py
 ```
 
+Un scénario à part, `tests_navigateur/`, ouvre les pages dans un vrai Chrome
+contre un vrai serveur (pause, urgence, coupure réseau, port modifié, son
+bloqué...). La CI le lance à chaque push. En local, il demande Chrome :
+
+```bash
+pip install selenium websockets
+PYTHONPATH=src python3 -m unittest discover -s tests_navigateur -v
+```
+
+Toute modification du comportement d'une page web mérite d'y être couverte : les
+tests de `tests/` ne voient pas ce que les pages affichent.
+
 Tous les tests sont en `unittest` (stdlib), aucune dépendance de test à
 installer. Le paquet `websockets` n'est pas nécessaire pour lancer les
 tests : la logique serveur (`fletchtime.server.match_server`) est testée via
