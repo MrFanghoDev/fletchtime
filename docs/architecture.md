@@ -490,7 +490,17 @@ au clavier (Entrée/Espace maintenus).
 - Le message d'aide ne doit jamais intercepter un appui (`pointer-events: none`) :
   il recouvre le bas de la grille, Urgence comprise.
 
+### Pendant une urgence
+
+Seuls Reprise et Arrêt agissent (`ACTIONS_BLOQUEES_EN_URGENCE`, contrôlé **côté
+serveur**, pas seulement par des boutons grisés) : Annuler, Aller à ou
+Recommencer levaient l'urgence sans aucun signal (ticket #23).
+
 ### Annuler (`undo`)
+
+Proposé pendant `UNDO_WINDOW` (30 s) après l'appui, sans limite après un Arrêt :
+en Indoor la dernière action est presque toujours le Next qui a lancé la volée,
+et l'annuler plus tard couperait un tir normal.
 
 `MatchEngine` empile (`UNDO_DEPTH` = 10) l'état interne exact **avant** chaque
 action manuelle : `next` (seulement s'il a un effet), `stop`, `restart`, `goto`
@@ -508,6 +518,28 @@ action manuelle : `next` (seulement s'il a un effet), `stop`, `restart`, `goto`
   émetteur (`ok`/`action`, ou `reason` : `nothing`, `no_match`) ; l'état diffusé
   porte `undo_action` pour griser le bouton et dire ce qu'il défait. Annuler un
   Arrêt remet aussi l'instantané de reprise après plantage.
+
+## Envoi aux clients (ticket #23)
+
+Chaque client a sa propre file (`_Envoi`) et sa propre tâche ; la boucle du
+chrono n'attend jamais un client lent plus de `ATTENTE_ENVOI` (50 ms). Avant, les
+envois étaient faits l'un après l'autre : un téléphone en veille figeait le
+chrono de tous les écrans. Un client en retard ne reçoit que l'état le plus
+récent, un signal sonore de plus de 2 s n'est pas envoyé, et un client bloqué
+plus de 5 s est déconnecté (sa page se reconnecte seule).
+
+## Pause manuelle
+
+`MatchState.paused` accompagne la phase de l'étape. Les écrans prennent la couleur
+de pause et affichent « Chrono en pause », et n'extrapolent pas pendant une
+coupure. Next lève la pause.
+
+## Origine des connexions
+
+`ws_server.origine_autorisee` refuse une connexion venant d'une page qui n'est pas
+servie par ce FletchTime (même adresse, même port HTTP, adresse IP ou nom local).
+Derrière un proxy ou un vrai nom de domaine, il faudrait une liste d'origines
+autorisées : pas prévue tant que personne n'en a besoin.
 
 ## Résilience de la boucle de décompte
 

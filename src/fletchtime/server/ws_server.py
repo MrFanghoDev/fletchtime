@@ -9,17 +9,60 @@ pages) is served separately by ``fletchtime.server.http_static``.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
+from urllib.parse import urlsplit
 
 from .match_server import MatchServer
 
 logger = logging.getLogger("fletchtime.server")
 
 
+# Suffixes réservés aux réseaux locaux, qu'aucun site Internet ne peut avoir.
+SUFFIXES_LOCAUX = (".local", ".lan", ".home", ".home.arpa", ".localhost")
+
+
+def _nom_local(nom: str) -> bool:
+    """Adresse IP, nom de machine sans point, ou nom de réseau local."""
+    try:
+        ipaddress.ip_address(nom)
+        return True
+    except ValueError:
+        return "." not in nom or nom.endswith(SUFFIXES_LOCAUX)
+
+
+def origine_autorisee(origin: str | None, host: str | None, http_port: int | None) -> bool:
+    """La connexion vient-elle d'une page servie par ce FletchTime ?
+
+    Le navigateur annonce toujours le site d'origine (``Origin``), sans que
+    la page puisse le falsifier. Sans ce contrôle, n'importe quel site ouvert
+    sur un appareil du réseau pouvait piloter le match. L'exigence d'un nom
+    local bloque aussi un site qui ferait pointer son propre nom vers ce PC.
+    Pas d'``Origin`` : un programme, pas une page web -- accepté.
+    """
+    if origin is None:
+        return True
+    try:
+        source, cible = urlsplit(origin), urlsplit(f"//{host or ''}")
+        port = source.port or 80
+        nom = source.hostname
+        meme_machine = nom == cible.hostname
+    except ValueError:
+        return False
+    return (
+        source.scheme == "http"
+        and bool(nom)
+        and meme_machine
+        and _nom_local(nom)
+        and (http_port is None or port == http_port)
+    )
+
+
 async def run_ws_server(
     port: int,
     stop_event: asyncio.Event | None = None,
     server_state: MatchServer | None = None,
+    http_port: int | None = None,
 ) -> None:
     # Import différé (pas en tête de fichier) : permet d'importer ce module
     # -- et fletchtime.runtime, qui en dépend -- sans que `websockets` soit
@@ -33,6 +76,14 @@ async def run_ws_server(
     async def handler(websocket, *_args):
         # *_args absorbs the optional "path" positional argument some
         # websockets versions still pass to the handler.
+        # .request (websockets récents) ou .request_headers (anciens).
+        requete = getattr(websocket, "request", None)
+        entetes = requete.headers if requete is not None else websocket.request_headers
+        origin = entetes.get("Origin")
+        if not origine_autorisee(origin, entetes.get("Host"), http_port):
+            logger.warning("Connexion refusée : origine étrangère %r", origin)
+            await websocket.close(1008, "origine refusee")
+            return
         await server_state.register(websocket)
         try:
             async for message in websocket:

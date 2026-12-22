@@ -88,8 +88,8 @@ Chaque écran affiche :
 - Le numéro du pas de tir et un titre d'événement permanent (choisi par le
   responsable du chronométrage, ex. "Concours FFTL Indoor — Février 2026").
 
-En dehors des phases de tir actif (avant le concours, après sa fin, en cas de
-déconnexion réseau) : un **écran neutre unique et cohérent** — logo du club et
+En dehors des phases de tir actif (avant le concours, après sa fin, ou sans
+connexion quand aucun match n'est en cours) : un **écran neutre unique et cohérent** — logo du club et
 horloge en direct, sans texte superflu (les messages du responsable du chronométrage restent
 indépendants et s'affichent par-dessus si besoin). Un diaporama alterne
 automatiquement cet écran neutre avec des bannières sponsors déposées par le

@@ -404,16 +404,23 @@
   let extrapolationTicksFired = new Set();
 
   function startExtrapolating() {
-    stopExtrapolating();
+    // Rappelée à chaque tentative de reconnexion ratée (toutes les 2 s) :
+    // ne pas repartir de zéro, sinon les bips finaux se rejouent en boucle.
+    if (extrapolationTimer) return;
     extrapolationOrangeFired = false;
     extrapolationTicksFired = new Set();
     const state = lastPayload && lastPayload.state;
-    const isCountingDown = state && !state.finished
+    const isCountingDown = state && !state.finished && !state.paused
       && (state.phase === "red" || state.phase === "green" || state.phase === "orange");
+    if (state && !state.finished && !isCountingDown) {
+      // Urgence, pause ou récupération des flèches : garder ce qui est
+      // affiché, avec l'indicateur hors ligne. Une urgence, surtout, ne doit
+      // jamais disparaître parce que le réseau a coupé.
+      render(lastPayload, true);
+      return;
+    }
     if (!isCountingDown) {
-      // Pas de décompte actif à faire "continuer tout seul" (écran neutre,
-      // pause, urgence...) -- se contente d'afficher l'écran neutre comme
-      // avant, aucune extrapolation à risquer.
+      // Aucun match en cours : écran neutre.
       render({state: null, message: null}, false);
       return;
     }
@@ -512,7 +519,11 @@
       turnEl.style.display = "";
       distEl.style.display = "";
 
-      root.className = "phase-" + state.phase;
+      // Pause manuelle : couleur de pause (surtout pas le vert du tir), chrono
+      // figé et texte explicite. L'urgence passe toujours avant.
+      const isHeld = state.paused && state.phase !== "emergency" && state.phase !== "pause";
+      const shownPhase = isHeld ? "pause" : state.phase;
+      root.className = "phase-" + shownPhase;
       // Couleur personnalisable depuis la page de configuration (voir
       // config_store.DEFAULT_APP_CONFIG, match_server._phase_colors) --
       // appliquée en style direct, par-dessus la couleur par défaut du
@@ -523,8 +534,8 @@
       // blink) continue de fonctionner par-dessus : une animation CSS a
       // priorité sur un style en ligne pour la propriété qu'elle anime,
       // tant qu'elle est active -- vérifié avec un vrai rendu.
-      if (payload.phase_colors && payload.phase_colors[state.phase]) {
-        root.style.backgroundColor = payload.phase_colors[state.phase];
+      if (payload.phase_colors && payload.phase_colors[shownPhase]) {
+        root.style.backgroundColor = payload.phase_colors[shownPhase];
       }
       timeEl.textContent = state.phase === "pause" ? "⏸" : Math.ceil(state.time_left);
       turnEl.textContent = state.phase === "pause"
@@ -533,6 +544,9 @@
         : (state.current_turn
             ? state.current_turn
             : (state.arrow_in_end ? (t(currentLanguage, "arrowWord") + " " + state.arrow_in_end + "/" + state.total_arrows_in_end) : ""));
+      if (isHeld) {
+        turnEl.textContent = [t(currentLanguage, "clockPaused"), state.current_turn].filter(Boolean).join(" -- ");
+      }
 
       const serieLabel = t(currentLanguage, "series") + " " + state.unit_number;
       const voleeLabel = state.end_number ? t(currentLanguage, "volee") + " " + state.end_number + "/" + state.total_ends : "";
@@ -559,7 +573,7 @@
     // Le message ne doit jamais déconcentrer les archers en plein tir :
     // affiché seulement hors-concours, en pause (ramassage des flèches)
     // ou en urgence -- jamais pendant rouge/vert/orange.
-    const safeToShowMessage = !state || state.finished
+    const safeToShowMessage = !state || state.finished || state.paused
       || state.phase === "pause" || state.phase === "emergency";
 
     if (payload.message && safeToShowMessage) {

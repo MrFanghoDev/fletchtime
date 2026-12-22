@@ -167,7 +167,7 @@
         <li data-i18n="manualS3Li1">Les temps de tir, distances et nombre de volées/flèches de l'Indoor et du Flint</li>
         <li data-i18n="manualS3Li2">L'ordre des relais A-B/C-D par défaut</li>
         <li data-i18n="manualS3Li3">Le pack de sons actif</li>
-        <li data-i18n="manualS3Li4">Un mot de passe optionnel pour protéger le contrôle et la configuration (section "Sécurité")</li>
+        <li data-i18n="manualS3Li4">Un mot de passe pour protéger le contrôle et la configuration : optionnel, mais conseillé dès que le WiFi est partagé, car sans lui tout appareil du réseau peut piloter le match (section "Sécurité")</li>
       </ul>
       <p data-i18n="manualS3Text2">Ces réglages sont enregistrés dans des fichiers texte -- pas besoin de les rouvrir à chaque concours, ils restent en place. Impossible de les modifier pendant qu'un match de ce mode est en cours.</p>
       <figure class="manual-shot">
@@ -186,7 +186,7 @@
         <li data-i18n="manualS4Li4">Arrêt pour terminer le match, Recommencer pour relancer depuis le début.</li>
         <li data-i18n="manualS4Li5">Aller à... permet de sauter directement à une volée précise (utile après une correction ou un incident).</li>
         <li data-i18n="manualS4Li6">Télécommande (bouton en haut de cette page) : un écran plein format avec de gros boutons -- Démarrer, Next, Pause, Reprendre, Arrêt, Urgence -- pour le marshal qui garde l'œil sur l'écran du chrono. Sur un appareil tactile, les boutons sensibles demandent un appui long (réglage ⚙ propre à l'appareil) ; Urgence agit toujours tout de suite.</li>
-        <li data-i18n="manualS4Li7">Annuler (à côté d'Arrêt) revient sur la dernière action -- un Next maladroit, un Arrêt, un Recommencer, un Aller à -- avec le chrono tel qu'il était au moment de l'appui. Le signal sonore déjà émis ne peut pas être rappelé.</li>
+        <li data-i18n="manualS4Li7">Annuler (à côté d'Arrêt) revient sur la dernière action -- un Next maladroit, un Arrêt, un Recommencer, un Aller à -- avec le chrono tel qu'il était au moment de l'appui. Possible pendant 30 secondes (sans limite après un Arrêt), jamais pendant une urgence. Le signal sonore déjà émis ne peut pas être rappelé.</li>
       </ul>
       <figure class="manual-shot">
         <img src="screenshots/control.png" alt="Poste de contrôle de FletchTime">
@@ -241,7 +241,7 @@
         <dt data-i18n="manualFaqQ7">Les pages se chargent mais restent bloquées sur "en attente de connexion", pourquoi ?</dt>
         <dd data-i18n="manualFaqA7">FletchTime utilise deux ports séparés : 8000 en HTTP (les pages) et 8765 en WebSocket (la synchronisation temps réel). Si les pages se chargent mais restent bloquées, c'est presque toujours que seul le 8000 est accessible depuis l'appareil qui affiche la page -- fréquent si le serveur tourne dans un conteneur/VM (Docker, WSL2...) où seul un port a été redirigé. Vérifie que le 8765 est lui aussi redirigé/autorisé.</dd>
         <dt data-i18n="manualFaqQ8">Le serveur a coupé un instant pendant un match, que se passe-t-il ?</dt>
-        <dd data-i18n="manualFaqA8">L'écran d'affichage continue de décompter tout seul pendant une coupure brève (WiFi, redémarrage du serveur...), pour que les archers voient toujours un chrono qui tourne, y compris le passage à l'orange et les bips des dernières secondes. Seuls les sons liés à un changement de volée (fin de tir, urgence...) restent silencieux jusqu'à la reconnexion. Le poste de contrôle, lui, affiche une bannière rouge bien visible en cas de coupure -- surveille-la : si la coupure dure, la reprise de contact avec le serveur corrige automatiquement le temps affiché dès que possible.</dd>
+        <dd data-i18n="manualFaqA8">L'écran d'affichage continue de décompter tout seul pendant une coupure brève (WiFi, redémarrage du serveur...), pour que les archers voient toujours un chrono qui tourne, y compris le passage à l'orange et les bips des dernières secondes. Une urgence ou une pause reste affichée. Seuls les sons liés à un changement de volée (fin de tir, urgence...) restent silencieux jusqu'à la reconnexion. Le poste de contrôle, lui, affiche une bannière rouge bien visible en cas de coupure -- surveille-la : si la coupure dure, la reprise de contact avec le serveur corrige automatiquement le temps affiché dès que possible.</dd>
         <dt data-i18n="manualFaqQ9">Plusieurs écrans/onglets sur le même PC jouent tous le même son en même temps, comment l'éviter ?</dt>
         <dd data-i18n="manualFaqA9">Ajoute "&amp;mute=1" à la fin de l'adresse des onglets en trop (ex. display.html?lane=2&amp;mute=1) -- coupe le son sur cet onglet précis, sans rien changer d'autre à son affichage. Utile pour plusieurs écrans pilotés par le même PC (multi-écrans, ou simplement pour tester) : comme ils partagent le même haut-parleur, un seul onglet doit jouer le son. L'aperçu dans la page de contrôle est déjà muet par défaut, pour la même raison.</dd>
       </dl>

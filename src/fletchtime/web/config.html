@@ -150,6 +150,7 @@
   </div>
 
   <div class="page">
+    <p id="offline-line" role="alert" style="display:none; margin:0; color:var(--red); font-weight:600"></p>
     <a class="back" href="control.html" data-i18n="configBack">← Retour au contrôle</a>
     <h1><img src="logo.svg" alt=""><span data-i18n="configTitle">Configuration</span></h1>
     <p class="intro" data-i18n="configIntro">
@@ -424,9 +425,24 @@
 
   let isAuthenticated = false;
 
+  // Port WebSocket réel (modifiable, voir config/gui.toml) ; 8765 en repli.
+  let wsPort = 8765;
+  async function fetchWsPort() {
+    try {
+      const data = await (await fetch("/api/version")).json();
+      if (data.ws_port) wsPort = data.ws_port;
+    } catch (e) { /* repli sur la valeur par défaut */ }
+  }
+
+  function setOffline(offline) {
+    const el = document.getElementById("offline-line");
+    el.textContent = offline ? t(currentLanguage, "configOffline") : "";
+    el.style.display = offline ? "block" : "none";
+  }
+
   function connect() {
-    ws = new WebSocket("ws://" + location.hostname + ":8765");
-    ws.onopen = () => send({action: "get_config"});
+    ws = new WebSocket("ws://" + location.hostname + ":" + wsPort);
+    ws.onopen = () => { setOffline(false); send({action: "get_config"}); };
     ws.onmessage = (evt) => {
       const data = JSON.parse(evt.data);
       if (data.type === "auth_required") {
@@ -522,10 +538,10 @@
         }
       }
     };
-    ws.onclose = () => setTimeout(connect, 2000);
+    ws.onclose = () => { setOffline(true); setTimeout(connect, 2000); };
     ws.onerror = () => ws.close();
   }
-  connect();
+  fetchWsPort().then(connect);
 
   function updateAuthHint(passwordSet) {
     const hintEl = document.getElementById("auth-status-hint");

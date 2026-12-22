@@ -59,6 +59,10 @@ class MatchState:
 
     finished: bool = False
 
+    # Pause manuelle : le chrono est figé, mais ``phase`` reste celle de
+    # l'étape. Les écrans doivent le montrer et ne pas extrapoler.
+    paused: bool = False
+
     # Seuil (en secondes de temps restant) à partir duquel la phase passe
     # à l'orange -- None si l'étape en cours n'a pas de seuil d'alerte
     # (ex. pause, urgence). Transmis aux écrans pour qu'ils puissent

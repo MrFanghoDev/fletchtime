@@ -384,6 +384,8 @@
             onclick="send({action:'play'})" disabled>▶ Reprendre</button>
         </div>
 
+        <div class="goto-feedback warn" id="held-line" role="status"></div>
+
         <div class="btn-row">
           <button class="btn-danger" id="stop-btn" data-guard data-i18n="stopMatch"
             onclick="send({action:'stop'})" disabled>⏹ Arrêt du match</button>
@@ -556,6 +558,7 @@
   // --- Annuler + sécurité des appuis ------------------------------------------
   let lastUndoAction = null;
   let undoResult = null;
+  const UNDO_REFUSALS = {no_match: "undoNoMatch", emergency: "blockedEmergency"};
   let undoTimer = null;
 
   function renderUndo() {
@@ -568,7 +571,7 @@
     else if (undoResult.ok) {
       kind = "ok";
       text = t(currentLanguage, "undoDone") + " : " + t(currentLanguage, "undoWhat_" + undoResult.action);
-    } else text = t(currentLanguage, undoResult.reason === "no_match" ? "undoNoMatch" : "undoNothing");
+    } else text = t(currentLanguage, UNDO_REFUSALS[undoResult.reason] || "undoNothing");
     el.className = "goto-feedback " + kind;
     el.textContent = text;
   }
@@ -644,6 +647,7 @@
         arrowPart: gotoPartArrow(r.arrow), turnPart: gotoPartTurn(r.turn),
       });
     } else if (r.reason === "no_match") text = t(currentLanguage, "gotoErrNoMatch");
+    else if (r.reason === "emergency") text = t(currentLanguage, "blockedEmergency");
     else if (r.reason === "invalid") {
       text = t(currentLanguage, "gotoErrInvalid") + " " +
         fillTemplate(t(currentLanguage, "gotoAvailable"), {available: describeGotoBounds(r.bounds)});
@@ -815,7 +819,7 @@
           t(currentLanguage, "connectedLanesLabel") + " " +
           (lanes.length ? lanes.join(", ") : t(currentLanguage, "connectedLanesNone"));
 
-        const safeToShow = !data.state || data.state.finished
+        const safeToShow = !data.state || data.state.finished || data.state.paused
           || data.state.phase === "pause" || data.state.phase === "emergency";
         document.getElementById("message-shooting-warning").style.display =
           safeToShow ? "none" : "block";
@@ -839,15 +843,19 @@
         // Stop/Pause/Reprendre n'ont de sens que pendant un match actif ;
         // Recommencer reste utile même après la fin (relance depuis le début).
         document.getElementById("stop-btn").disabled = !matchIsRunning;
-        document.getElementById("pause-btn").disabled = !matchIsRunning;
-        document.getElementById("play-btn").disabled = !matchIsRunning;
-        document.getElementById("restart-btn").disabled = !hasMatch;
+        const inEmergency = matchIsRunning && data.state.phase === "emergency";
+        const held = matchIsRunning && data.state.paused;
+        document.getElementById("pause-btn").disabled = !matchIsRunning || inEmergency || held;
+        document.getElementById("play-btn").disabled = !matchIsRunning || inEmergency || !held;
+        document.getElementById("restart-btn").disabled = !hasMatch || inEmergency;
+        document.getElementById("held-line").textContent =
+          held && !inEmergency ? t(currentLanguage, "clockPaused") : "";
 
         // « Aller à » reste utilisable match terminé (comme Recommencer) :
         // c'est justement la décision explicite à prendre après une coupure
         // qui a terminé le match. Le message de résultat devient obsolète
         // dès que la phase change (Next pressé, volée terminée...).
-        applyGotoBounds(data.goto_bounds, hasMatch);
+        applyGotoBounds(data.goto_bounds, hasMatch && !inEmergency);
         if (gotoResult && gotoResult.ok && data.state
             && (gotoResult.phase === "pause") !== (data.state.phase === "pause")) {
           gotoResult = null;
@@ -856,7 +864,6 @@
 
         // Urgence : seulement pendant un match actif, pas déjà en urgence.
         // Reprise : seulement quand on est effectivement en urgence.
-        const inEmergency = hasMatch && data.state.phase === "emergency";
         document.getElementById("emergency-btn").disabled = !matchIsRunning || inEmergency;
         document.getElementById("resume-btn").disabled = !inEmergency;
         document.getElementById("next-btn").disabled = !matchIsRunning || inEmergency;

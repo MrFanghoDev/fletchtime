@@ -310,6 +310,7 @@
   let isAuthenticated = false;
   let toastTimer = null;
   let lastUndoAction = null;
+  const UNDO_REFUSALS = {no_match: "undoNoMatch", emergency: "blockedEmergency"};
 
   const $ = (id) => document.getElementById(id);
 
@@ -376,9 +377,10 @@
       parts.push(t(currentLanguage, "arrowWord") + " " + s.arrow_in_end + "/" + s.total_arrows_in_end);
     }
     if (s.current_turn) parts.push(s.current_turn);
-    parts.push(t(currentLanguage, PHASE_KEYS[s.phase] || "remotePhaseWait"));
+    const held = s.paused && s.phase !== "emergency";
+    parts.push(t(currentLanguage, held ? "clockPaused" : PHASE_KEYS[s.phase] || "remotePhaseWait"));
     line.textContent = parts.join(" · ");
-    line.dataset.phase = s.phase;
+    line.dataset.phase = held ? "pause" : s.phase;
   }
 
   // kind : "ok" (vert : une action a abouti), "hint" (neutre : un conseil) ou
@@ -456,7 +458,7 @@
         if (data.ok) {
           showToast(t(currentLanguage, "undoDone") + " : " + t(currentLanguage, "undoWhat_" + data.action), "ok");
         } else {
-          showToast(t(currentLanguage, data.reason === "no_match" ? "undoNoMatch" : "undoNothing"));
+          showToast(t(currentLanguage, UNDO_REFUSALS[data.reason] || "undoNothing"));
         }
         return;
       }
@@ -492,8 +494,9 @@
       $("start-indoor-btn").disabled = running;
       $("start-flint-btn").disabled = running;
       $("next-btn").disabled = !running || inEmergency;
-      $("pause-btn").disabled = !running;
-      $("play-btn").disabled = !running;
+      const held = running && data.state.paused;
+      $("pause-btn").disabled = !running || inEmergency || held;
+      $("play-btn").disabled = !running || inEmergency || !held;
       $("stop-btn").disabled = !running;
       $("emergency-btn").disabled = !running || inEmergency;
       $("resume-btn").disabled = !inEmergency;

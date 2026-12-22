@@ -18,6 +18,7 @@ _original_match_state_json = config_store.MATCH_STATE_JSON
 
 def setUpModule() -> None:
     global _match_state_tmpdir
+    match_server.DELAI_MOT_DE_PASSE_FAUX = 0.0
     _match_state_tmpdir = tempfile.TemporaryDirectory()
     config_store.MATCH_STATE_JSON = Path(_match_state_tmpdir.name) / "match_state.json"
 

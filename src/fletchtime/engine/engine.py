@@ -19,6 +19,10 @@ from .sequence import Step
 
 # Nombre d'actions manuelles que ``undo()`` peut remonter.
 UNDO_DEPTH = 10
+# Durée (secondes) pendant laquelle une action reste annulable. Au-delà, le
+# match a repris son cours normal : annuler le Next qui a lancé la volée
+# couperait le tir en cours. Sans limite après un Arrêt (rien ne tourne).
+UNDO_WINDOW = 30.0
 
 
 class MatchEngine:
@@ -55,7 +59,7 @@ class MatchEngine:
         # Historique pour ``undo()`` : (action, état interne) juste avant
         # chaque action manuelle. Volontairement hors ``snapshot()`` : un
         # redémarrage du serveur repart sans historique.
-        self._history: deque[tuple[str, dict]] = deque(maxlen=UNDO_DEPTH)
+        self._history: deque[tuple[str, dict, float]] = deque(maxlen=UNDO_DEPTH)
 
         if restore is not None:
             self._index = restore["index"]
@@ -191,6 +195,9 @@ class MatchEngine:
         if not self._emergency:
             if not self._finished:
                 self._remember("next")
+            # Next veut dire « on continue » : garder la pause donnerait une
+            # étape suivante figée, sans que personne comprenne pourquoi.
+            self._paused = False
             self._advance_step()
         return self.current_state
 
@@ -271,8 +278,15 @@ class MatchEngine:
 
     def undo_action(self) -> str | None:
         """Nom de l'action que ``undo()`` annulerait ("next", "stop",
-        "restart" ou "goto"), ``None`` s'il n'y a rien à annuler."""
-        return self._history[-1][0] if self._history else None
+        "restart" ou "goto"), ``None`` s'il n'y a rien à annuler : historique
+        vide, action trop ancienne (:data:`UNDO_WINDOW`), ou urgence en cours
+        (seule une reprise explicite doit pouvoir lever une urgence)."""
+        if not self._history or (self._emergency and not self._finished):
+            return None
+        action, _, pressed_at = self._history[-1]
+        if not self._finished and time.monotonic() - pressed_at > UNDO_WINDOW:
+            return None
+        return action
 
     def undo(self) -> MatchState:
         """Annule la dernière action manuelle (Next, Arrêt, Recommencer,
@@ -284,9 +298,9 @@ class MatchEngine:
         Silencieux : aucun signal sonore n'est émis (celui de l'appui
         annulé est déjà parti et ne peut pas être rappelé). Sans effet s'il
         n'y a rien à annuler -- voir :meth:`undo_action`."""
-        if not self._history:
+        if self.undo_action() is None:
             return self.current_state
-        _, saved = self._history.pop()
+        _, saved, _ = self._history.pop()
         self._index = saved["index"]
         self._time_left = saved["time_left"]
         self._finished = saved["finished"]
@@ -312,6 +326,7 @@ class MatchEngine:
                     "orange_event_fired": self._orange_event_fired,
                     "countdown_ticks_fired": set(self._countdown_ticks_fired),
                 },
+                time.monotonic(),
             )
         )
 
@@ -368,6 +383,10 @@ class MatchEngine:
             self._emergency_saved_time = None
             self._pending_events.append("emergency_end")
         return self.current_state
+
+    @property
+    def in_emergency(self) -> bool:
+        return self._emergency and not self._finished
 
     def pause(self) -> MatchState:
         if not self._paused:
@@ -472,5 +491,6 @@ class MatchEngine:
             target_image=step.target_image,
             target_image_2=step.target_image_2,
             finished=False,
+            paused=self._paused,
             orange_threshold=step.orange_threshold,
         )

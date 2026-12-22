@@ -81,7 +81,7 @@ class ServerRuntime:
         self._ws_ready.set()
         try:
             loop.run_until_complete(
-                run_ws_server(self.ws_port, self._ws_stop_event, self.match_server)
+                run_ws_server(self.ws_port, self._ws_stop_event, self.match_server, self.http_port)
             )
         finally:
             loop.close()

@@ -10,10 +10,12 @@ this stays easy to reason about on a phone.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import time
-from dataclasses import asdict, replace
+from collections import deque
+from dataclasses import asdict, dataclass, field, replace
 
 from fletchtime.engine import (
     FlintMode,
@@ -26,7 +28,35 @@ from . import config_store
 
 TICK_INTERVAL = 0.2  # seconds between engine ticks / broadcasts
 
+# Envois (voir MatchServer._ecouler) : attente maximale d'un envoi normal,
+# âge au-delà duquel un signal sonore n'est plus envoyé, et délai avant de
+# déconnecter un client qui ne reçoit plus rien (il se reconnecte seul).
+ATTENTE_ENVOI = 0.05
+AGE_MAX_EVENEMENT = 2.0
+DELAI_CLIENT_BLOQUE = 5.0
+
+# Attente imposée après un mauvais mot de passe.
+DELAI_MOT_DE_PASSE_FAUX = 1.0
+
+# Pendant une urgence, seuls Reprise et Arrêt agissent sur le match : toute
+# autre action lèverait l'urgence sans signal, ou resterait invisible.
+ACTIONS_BLOQUEES_EN_URGENCE = frozenset(
+    {"start_indoor", "start_flint", "next", "restart", "goto", "undo", "pause", "play"}
+)
+
 logger = logging.getLogger("fletchtime.server")
+
+
+@dataclass
+class _Envoi:
+    """File d'envoi d'un client. Les messages partent tous, dans l'ordre ;
+    l'état, lui, n'est qu'un drapeau : seul le plus récent est utile."""
+
+    messages: deque = field(default_factory=deque)
+    etat_a_envoyer: bool = False
+    tache: asyncio.Task | None = None
+    debut: float = 0.0
+
 
 # Actions qui changent l'état du match ou son affichage -- protégées par mot
 # de passe si un mot de passe est configuré (voir _auth_required). Tout le
@@ -64,6 +94,8 @@ class MatchServer:
     def __init__(self) -> None:
         self.engine: MatchEngine | None = None
         self.clients: set = set()
+        self._envois: dict[object, _Envoi] = {}
+        self._essais_mot_de_passe: dict[str, asyncio.Lock] = {}
         self._lock = asyncio.Lock()
         # Message global (toutes les lanes) -- indépendant de l'engine sur
         # le principe : un message ("Retard de 15 minutes...") doit rester
@@ -126,13 +158,14 @@ class MatchServer:
     async def register(self, websocket) -> None:
         self.clients.add(websocket)
         logger.info("Connexion établie (total: %d client(s))", len(self.clients))
-        await self._send_state_to(websocket)
+        await self._reply(websocket, self._payload_for(websocket))
 
     async def unregister(self, websocket) -> None:
         lane = self._display_lanes.get(websocket)
-        self.clients.discard(websocket)
-        self._display_lanes.pop(websocket, None)
-        self._authenticated_connections.discard(websocket)
+        envoi = self._envois.get(websocket)
+        if envoi is not None and envoi.tache is not None:
+            envoi.tache.cancel()
+        self._oublier(websocket)
         logger.info(
             "Connexion perdue%s (total: %d client(s) restant(s))",
             f" (lane={lane})" if lane else "",
@@ -148,21 +181,24 @@ class MatchServer:
         return bool(self._password) and websocket not in self._authenticated_connections
 
     async def _reject_unauthenticated(self, websocket) -> None:
-        if websocket is not None:
-            try:
-                await websocket.send(json.dumps({"type": "auth_required"}))
-            except Exception:
-                pass
+        await self._reply(websocket, {"type": "auth_required"})
 
     async def _handle_authenticate(self, data: dict, websocket) -> None:
-        ok = (not self._password) or (data.get("password") == self._password)
-        if ok and websocket is not None:
-            self._authenticated_connections.add(websocket)
-        if websocket is not None:
-            try:
-                await websocket.send(json.dumps({"type": "auth_result", "ok": ok}))
-            except Exception:
-                pass
+        # Un essai à la fois par appareil, avec une attente après chaque
+        # erreur : deviner le mot de passe en rafale devient impraticable,
+        # sans pouvoir bloquer la connexion d'un autre appareil.
+        adresse = getattr(websocket, "remote_address", None)
+        verrou = self._essais_mot_de_passe.setdefault(
+            str(adresse[0]) if adresse else "", asyncio.Lock()
+        )
+        async with verrou:
+            propose = str(data.get("password") or "").encode()
+            ok = not self._password or hmac.compare_digest(propose, self._password.encode())
+            if ok and websocket is not None:
+                self._authenticated_connections.add(websocket)
+            if not ok:
+                await asyncio.sleep(DELAI_MOT_DE_PASSE_FAUX)
+        await self._reply(websocket, {"type": "auth_result", "ok": ok})
 
     # -- commands from /control ---------------------------------------------
 
@@ -200,6 +236,14 @@ class MatchServer:
         # Idem pour « Annuler » : sans réponse, un appui sans rien à annuler
         # semblerait ne rien faire.
         undo_reply: dict | None = None
+
+        en_urgence = self.engine is not None and self.engine.in_emergency
+        if en_urgence and action in ACTIONS_BLOQUEES_EN_URGENCE:
+            logger.info("%s refusé : urgence en cours", action)
+            if action in ("goto", "undo"):
+                refus = {"type": f"{action}_result", "ok": False, "reason": "emergency"}
+                await self._reply(websocket, refus)
+            return
 
         async with self._lock:
             if action == "start_indoor":
@@ -353,15 +397,6 @@ class MatchServer:
             "phase": state.phase.value,
         }
 
-    async def _reply(self, websocket, payload: dict) -> None:
-        """Envoie ``payload`` à un seul client (jamais en diffusion)."""
-        try:
-            await websocket.send(json.dumps(payload))
-        except Exception:
-            self.clients.discard(websocket)
-            self._display_lanes.pop(websocket, None)
-            self._authenticated_connections.discard(websocket)
-
     # -- config get/save (no match-state broadcast involved) -----------------
 
     async def _handle_config_action(self, action: str, data: dict, websocket) -> None:
@@ -371,25 +406,17 @@ class MatchServer:
         direct reply we just sent to the requesting client."""
         async with self._lock:
             if action == "get_config":
-                if websocket is not None:
-                    try:
-                        await websocket.send(
-                            json.dumps(
-                                {
-                                    "type": "config",
-                                    "indoor": asdict(config_store.load_indoor_config()),
-                                    "flint": asdict(config_store.load_flint_config()),
-                                    "app": config_store.load_app_config(),
-                                    "auth": {"password_set": bool(self._password)},
-                                }
-                            )
-                        )
-                    except Exception:
-                        pass
-            elif action == "save_config":
+                reply: dict[str, object] = {
+                    "type": "config",
+                    "indoor": asdict(config_store.load_indoor_config()),
+                    "flint": asdict(config_store.load_flint_config()),
+                    "app": config_store.load_app_config(),
+                    "auth": {"password_set": bool(self._password)},
+                }
+            else:
                 mode = data.get("mode")
                 values = data.get("values") or {}
-                reply: dict[str, object] = {"type": "config_saved", "mode": mode}
+                reply = {"type": "config_saved", "mode": mode}
                 if self._auth_required(websocket):
                     reply["ok"] = False
                     reply["error"] = "auth_required"
@@ -431,16 +458,12 @@ class MatchServer:
                     except (ValueError, TypeError) as exc:
                         reply["ok"] = False
                         reply["error"] = str(exc)
-                if websocket is not None:
-                    try:
-                        await websocket.send(json.dumps(reply))
-                    except Exception:
-                        pass
-                if reply.get("ok") and mode == "app":
-                    # Le pack de sons s'applique immédiatement à tous les
-                    # écrans déjà connectés, contrairement à la config
-                    # Indoor/Flint qui n'agit qu'au prochain démarrage.
-                    await self.broadcast_state()
+        await self._reply(websocket, reply)
+        if reply.get("ok") and reply.get("mode") == "app":
+            # Le pack de sons s'applique immédiatement à tous les écrans déjà
+            # connectés, contrairement à la config Indoor/Flint qui n'agit
+            # qu'au prochain démarrage.
+            await self.broadcast_state()
 
     def _mode_in_progress(self, mode: str) -> bool:
         """True if a match of this same mode is currently loaded and not
@@ -589,27 +612,79 @@ class MatchServer:
     # -- broadcasting ---------------------------------------------------------
 
     async def broadcast_state(self) -> None:
-        """Sends each connected client its own tailored payload -- not a
-        single shared broadcast -- since a display registered on a given
-        lane may have a message targeted just at it (see
+        """Envoie l'état courant à chaque client, chacun avec son propre
+        contenu (un écran peut avoir un message ciblé, voir
         :meth:`_payload_for`)."""
-        if not self.clients:
-            return
         for ws in list(self.clients):
-            try:
-                await ws.send(json.dumps(self._payload_for(ws)))
-            except Exception:
-                self.clients.discard(ws)
-                self._display_lanes.pop(ws, None)
-                self._authenticated_connections.discard(ws)
+            self._envoi_pour(ws).etat_a_envoyer = True
+        await self._ecouler(list(self.clients))
 
-    async def _send_state_to(self, websocket) -> None:
+    async def _broadcast(self, payload: dict) -> None:
+        clients = list(self.clients)
+        for ws in clients:
+            self._envoi_pour(ws).messages.append((time.monotonic(), payload))
+        await self._ecouler(clients)
+
+    async def _reply(self, websocket, payload: dict) -> None:
+        """Envoie ``payload`` à un seul client (jamais en diffusion)."""
+        if websocket is None:
+            return
+        self._envoi_pour(websocket).messages.append((time.monotonic(), payload))
+        await self._ecouler([websocket])
+
+    def _envoi_pour(self, websocket) -> _Envoi:
+        return self._envois.setdefault(websocket, _Envoi())
+
+    async def _ecouler(self, clients: list) -> None:
+        """Lance l'envoi vers chaque client, sans jamais attendre un client
+        lent : un seul téléphone en veille figeait sinon le chrono de tous
+        les autres écrans (ticket #23). Un client déjà occupé n'est pas
+        attendu ; il recevra l'état le plus récent quand il se débloquera,
+        ou sera déconnecté après :data:`DELAI_CLIENT_BLOQUE`."""
+        nouvelles = []
+        for ws in clients:
+            envoi = self._envoi_pour(ws)
+            if envoi.tache is None:
+                envoi.debut = time.monotonic()
+                envoi.tache = asyncio.create_task(self._vider(ws, envoi))
+                nouvelles.append(envoi.tache)
+            elif time.monotonic() - envoi.debut > DELAI_CLIENT_BLOQUE:
+                logger.warning("Client bloqué : déconnecté pour ne pas gêner les autres")
+                envoi.tache.cancel()
+                self._oublier(ws)
+                # abort() et non close() : une fermeture polie attendrait la
+                # réponse d'un appareil qui, justement, ne répond plus.
+                transport = getattr(ws, "transport", None)
+                if transport is not None:
+                    transport.abort()
+        if nouvelles:
+            await asyncio.wait(nouvelles, timeout=ATTENTE_ENVOI)
+
+    async def _vider(self, ws, envoi: _Envoi) -> None:
         try:
-            await websocket.send(json.dumps(self._payload_for(websocket)))
+            while envoi.messages or envoi.etat_a_envoyer:
+                if envoi.messages:
+                    poste_a, payload = envoi.messages.popleft()
+                    # Un signal sonore en retard tromperait les archers.
+                    if (
+                        payload["type"] == "events"
+                        and time.monotonic() - poste_a > AGE_MAX_EVENEMENT
+                    ):
+                        continue
+                else:
+                    envoi.etat_a_envoyer = False
+                    payload = self._payload_for(ws)
+                await ws.send(json.dumps(payload))
+                envoi.debut = time.monotonic()
+            envoi.tache = None
         except Exception:
-            self.clients.discard(websocket)
-            self._display_lanes.pop(websocket, None)
-            self._authenticated_connections.discard(websocket)
+            self._oublier(ws)
+
+    def _oublier(self, ws) -> None:
+        self.clients.discard(ws)
+        self._display_lanes.pop(ws, None)
+        self._authenticated_connections.discard(ws)
+        self._envois.pop(ws, None)
 
     def _payload_for(self, websocket) -> dict:
         state_dict = _state_to_dict(self.engine.current_state) if self.engine is not None else None
@@ -647,15 +722,3 @@ class MatchServer:
             # rien à annuler et affichent ce qui serait défait.
             "undo_action": self.engine.undo_action() if self.engine is not None else None,
         }
-
-    async def _broadcast(self, payload: dict) -> None:
-        if not self.clients:
-            return
-        message = json.dumps(payload)
-        for ws in list(self.clients):
-            try:
-                await ws.send(message)
-            except Exception:
-                self.clients.discard(ws)
-                self._display_lanes.pop(ws, None)
-                self._authenticated_connections.discard(ws)
