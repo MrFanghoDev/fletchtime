@@ -16,7 +16,7 @@
    - `emergency_start` — déclenchement de l'urgence
    - `emergency_end` — reprise après urgence
    - `end_of_volee` — fin de volée (récupération des flèches)
-   - `pause_start` — mise en pause manuelle par le DOS
+   - `pause_start` — mise en pause manuelle
    - `pause_end` — reprise après une pause manuelle
    - `end_of_match` — fin de match (arrêt ou fin naturelle)
 

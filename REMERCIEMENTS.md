@@ -27,4 +27,4 @@ simplement dans l'ordre où ça te vient -- comme tu préfères).
 dans cette liste ? Fais-le savoir pour qu'on corrige ça.*
 
 *Envie de contribuer plus directement (code, documentation) ? Voir
-[CONTRIBUTING.md](CONTRIBUTING.md).*
+[CONTRIBUTING.md](https://github.com/MrFanghoDev/fletchtime/blob/master/CONTRIBUTING.md).*

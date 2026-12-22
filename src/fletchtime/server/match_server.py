@@ -31,6 +31,12 @@ from . import config_store
 
 TICK_INTERVAL = 0.2  # seconds between engine ticks / broadcasts
 
+# Match d'entraînement : tout l'enchaînement d'un Indoor en deux minutes et
+# demie, sans lire ni toucher les réglages du club.
+CONFIG_ENTRAINEMENT = IndoorConfig(
+    series=1, ends_per_series=2, prep_time=5.0, shoot_time=30.0, orange_warning_time=10.0
+)
+
 # Envois (voir MatchServer._ecouler) : attente maximale d'un envoi normal,
 # âge au-delà duquel un signal sonore n'est plus envoyé, et délai avant de
 # déconnecter un client qui ne reçoit plus rien (il se reconnecte seul).
@@ -44,7 +50,17 @@ DELAI_MOT_DE_PASSE_FAUX = 1.0
 # Pendant une urgence, seuls Reprise et Arrêt agissent sur le match : toute
 # autre action lèverait l'urgence sans signal, ou resterait invisible.
 ACTIONS_BLOQUEES_EN_URGENCE = frozenset(
-    {"start_indoor", "start_flint", "next", "restart", "goto", "undo", "pause", "play"}
+    {
+        "start_indoor",
+        "start_flint",
+        "start_training",
+        "next",
+        "restart",
+        "goto",
+        "undo",
+        "pause",
+        "play",
+    }
 )
 
 logger = logging.getLogger("fletchtime.server")
@@ -71,6 +87,7 @@ PROTECTED_ACTIONS = frozenset(
     {
         "start_indoor",
         "start_flint",
+        "start_training",
         "next",
         "stop",
         "restart",
@@ -301,6 +318,15 @@ class MatchServer:
                     self._erreurs_reglages.pop("flint.toml", None)
                 except (ValueError, TypeError) as exc:
                     start_reply = self._refus_demarrage("flint.toml", exc)
+            elif action == "start_training":
+                if self.engine is None or self.engine.current_state.finished:
+                    self.engine = MatchEngine(
+                        IndoorMode(CONFIG_ENTRAINEMENT),
+                        countdown_tick_seconds=self._countdown_tick_seconds,
+                    )
+                    self._current_mode_kind = "training"
+                else:
+                    logger.info("Entraînement refusé : un match est en cours")
             elif action == "register_display":
                 lane = str(data.get("lane", "")).strip()
                 if lane and websocket is not None:
@@ -549,12 +575,16 @@ class MatchServer:
             return
         mode_kind = snapshot.get("mode_kind")
         engine_snapshot = snapshot.get("engine")
-        if mode_kind not in ("indoor", "flint") or not isinstance(engine_snapshot, dict):
+        if mode_kind not in ("indoor", "flint", "training") or not isinstance(
+            engine_snapshot, dict
+        ):
             config_store.clear_match_snapshot()
             return
         try:
             if mode_kind == "indoor":
                 mode = IndoorMode(config_store.load_indoor_config())
+            elif mode_kind == "training":
+                mode = IndoorMode(CONFIG_ENTRAINEMENT)
             else:
                 mode = FlintMode(config_store.load_flint_config())
             steps_len = len(mode.build_sequence())

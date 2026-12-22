@@ -1,19 +1,14 @@
-# Manuel utilisateur
+# Utiliser FletchTime
 
-Le manuel utilisateur (premier lancement, configuration d'un concours,
-pilotage d'un match, écrans d'affichage, logo/bannières, pack de sons,
-messages, FAQ) vit directement dans l'application, pas ici.
+Deux pages vivent **dans l'application**, pas ici. Elles sont bilingues et
+fonctionnent sans Internet, depuis la page d'accueil de FletchTime :
 
-Il est pensé pour le responsable du chronométrage ou un bénévole non-développeur, bilingue
-français/anglais, et **fonctionne hors ligne** puisqu'il est servi
-localement par FletchTime lui-même comme les autres pages
-(`control.html`, `display.html`) -- pas de sens à le dupliquer dans cette
-documentation technique, qui elle est plutôt destinée aux développeurs.
+- **Apprendre en 15 minutes** : six étapes guidées sur un match d'entraînement
+  (dérouler une volée, Annuler, pause, urgence, coupure du réseau), et une fiche à
+  imprimer pour le jour du concours ;
+- **Manuel utilisateur** : le rôle de chaque bouton et la foire aux questions.
 
-**Pour le consulter** : lance le serveur (`fletchtime`, ou `run_server.py`
-sur Pydroid), ouvre la page d'accueil, puis clique sur "Manuel
-utilisateur".
+Tu n'as pas encore installé FletchTime ? Commence par {doc}`../premier-club`.
 
-Cette doc technique (`docs/`) est réservée aux sujets qui concernent le
-fonctionnement interne du logiciel : voir {doc}`../specifications`,
-{doc}`../architecture` et {doc}`../dev-guide/index`.
+Le reste de cette documentation concerne le fonctionnement interne : voir
+{doc}`../specifications`, {doc}`../architecture` et {doc}`../dev-guide/index`.

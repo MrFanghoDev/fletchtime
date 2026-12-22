@@ -78,6 +78,9 @@
   .card.manual a.button { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
   .card a.button:hover, .card button:hover { filter: brightness(1.08); }
 
+  .lan-line { margin: 2rem 0 0; text-align: center; color: var(--text-muted); }
+  .lan-line strong { color: var(--text); font-family: var(--font-mono); user-select: all; }
+
   .lane-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   .lane-row input[type="text"] {
     font-family: var(--font-mono); font-size: 0.95rem; width: 4.5em; text-align: center;
@@ -170,10 +173,13 @@
     <div class="card manual">
       <div class="icon">📖</div>
       <h2 data-i18n="homeManualTitle">Manuel utilisateur</h2>
-      <p data-i18n="homeManualDesc">Guide d'utilisation pour le directeur de tir et les bénévoles du club.</p>
+      <p data-i18n="homeManualDesc">Pour apprendre pas à pas, ou retrouver le rôle de chaque bouton.</p>
+      <a class="button" href="learn.html" target="_blank" data-i18n="homeLearnButton">Apprendre en 15 minutes</a>
       <a class="button" href="manual.html" target="_blank" data-i18n="homeManualButton">Consulter le manuel</a>
     </div>
   </div>
+
+  <p class="lan-line" id="lan-line" hidden><span data-i18n="lanAddress">Adresse à taper sur les autres appareils du réseau :</span> <strong id="lan-url"></strong></p>
 
   <footer>
     <span data-i18n="homeFooter">FletchTime — logiciel libre pour la FFTL.</span>
@@ -195,6 +201,10 @@
       try {
         var data = JSON.parse(xhr.responseText);
         document.getElementById("footer-version").textContent = "· v" + data.version;
+        if (data.lan_ip && data.lan_ip !== "127.0.0.1") {
+          document.getElementById("lan-url").textContent = "http://" + data.lan_ip + ":" + location.port + "/";
+          document.getElementById("lan-line").hidden = false;
+        }
       } catch (e) { /* pas grave si ça échoue, juste pas affiché */ }
     }
   };

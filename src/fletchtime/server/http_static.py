@@ -16,6 +16,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from fletchtime import __version__
+from fletchtime.reseau import local_ip
 
 
 class _DualRootHandler(SimpleHTTPRequestHandler):
@@ -52,7 +53,9 @@ class _DualRootHandler(SimpleHTTPRequestHandler):
             # a que ce même port HTTP, connu implicitement via l'URL de la
             # page elle-même, qui est garanti correct sans configuration
             # supplémentaire côté client.
-            body = json.dumps({"version": __version__, "ws_port": self._ws_port}).encode("utf-8")
+            body = json.dumps(
+                {"version": __version__, "ws_port": self._ws_port, "lan_ip": local_ip()}
+            ).encode("utf-8")
             self._send_json(body)
             return
         if self.path == "/api/status":

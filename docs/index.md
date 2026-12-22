@@ -53,7 +53,7 @@ de pas de tir.
 :::
 
 :::{grid-item-card} 🏹 Modes supportés
-Indoor (WA / FFTL), Flint (FFTL), extensible à d'autres -- voir
+Indoor et Flint (IFAA / FFTL), extensible à d'autres -- voir
 {doc}`dev-guide/index`.
 :::
 

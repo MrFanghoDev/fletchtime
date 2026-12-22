@@ -23,7 +23,6 @@ import argparse
 import logging
 import shutil
 import signal
-import socket
 import sys
 import threading
 from importlib import resources
@@ -31,6 +30,7 @@ from pathlib import Path
 
 from fletchtime import __version__
 from fletchtime.logging_setup import configure_logging
+from fletchtime.reseau import local_ip
 from fletchtime.runtime import DemarrageImpossible, ServerRuntime
 from fletchtime.server import config_store
 
@@ -131,20 +131,6 @@ def ensure_directories(data_root: Path, app_web_dir: Path) -> None:
             template, dest = bundled_config / name, config_dir / name
             if template.is_file() and not dest.exists():
                 shutil.copy2(template, dest)
-
-
-def local_ip() -> str:
-    """Best-effort local network IP (works even offline, since a UDP
-    'connect' only consults the routing table, no packet is actually
-    sent). Falls back to 127.0.0.1 if there is no network route at all."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
-    except OSError:
-        return "127.0.0.1"
-    finally:
-        s.close()
 
 
 def _print_banner(ip: str, data_root: Path, http_port: int) -> None:

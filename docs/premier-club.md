@@ -60,9 +60,10 @@ manuelle -- voir {doc}`architecture` pour le détail technique.
    quel appareil du réseau, choisir le mode (Indoor ou Flint), ajuster
    les réglages si besoin (temps de tir, nombre de volées...).
 4. **Ouvrir la page d'affichage** sur chaque écran destiné aux archers.
-5. **Faire un match d'essai** avant le premier vrai concours -- le
-   temps de se familiariser avec les boutons (démarrer, pause, urgence)
-   sans pression.
+5. **S'exercer** avec « Apprendre en 15 minutes », depuis la page d'accueil
+   de l'application : six étapes guidées sur un match d'entraînement, qui ne
+   touche pas aux réglages du club. La page contient aussi une fiche à
+   imprimer pour le jour du concours.
 
 Une fois ces cinq étapes passées une fois, le pilotage d'un vrai
 concours se résume à quelques clics : voir le manuel utilisateur

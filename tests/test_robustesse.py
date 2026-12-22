@@ -87,6 +87,20 @@ class TestServeur(unittest.IsolatedAsyncioTestCase):
         await self._cmd("resume")
         self.assertEqual(self.serveur.engine.current_state.phase, Phase.GREEN)
 
+    async def test_entrainement_sans_remplacer_un_match_et_repris_apres_plantage(self) -> None:
+        await self.serveur.register(self.sain)
+        await self._cmd("start_indoor")
+        await self._cmd("start_training")
+        self.assertEqual(self.sain.recus[-1]["active_mode"], "indoor")
+        await self._cmd("stop")
+        await self._cmd("start_training")
+        await self._cmd("next")
+        self.assertEqual(self.sain.recus[-1]["active_mode"], "training")
+        self.assertEqual(self.sain.recus[-1]["state"]["time_left"], 30.0)
+        repris = MatchServer()._payload_for(None)
+        self.assertEqual(repris["active_mode"], "training")
+        self.assertEqual(repris["state"]["total_ends"], 2)
+
     async def test_mauvais_mot_de_passe_fait_attendre(self) -> None:
         self.serveur._password = "secret"
         with mock.patch.object(match_server, "DELAI_MOT_DE_PASSE_FAUX", 0.05):

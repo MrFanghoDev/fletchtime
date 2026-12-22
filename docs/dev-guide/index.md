@@ -5,14 +5,14 @@ au projet sans devoir relire tout le code.
 
 ## Installation de l'environnement de développement
 
-FletchTime n'a qu'une seule dépendance externe (`websockets`) ; tout le reste
-est stdlib Python 3.10+ (Python 3.11+ pour `config_store.py`, qui utilise
-`tomllib`).
+Il faut Python 3.11 ou plus. Trois dépendances : `websockets` pour le serveur,
+`customtkinter` et `Pillow` pour la fenêtre (sans elles, FletchTime bascule en mode
+terminal).
 
 ```bash
 git clone https://github.com/MrFanghoDev/fletchtime.git
 cd fletchtime
-pip install websockets          # seule dépendance de runtime
+pip install -e ".[dev]"         # FletchTime, Black et Ruff
 pip install -e ".[docs]"        # optionnel, pour construire cette doc
 ```
 
@@ -43,6 +43,10 @@ pip install selenium websockets
 PYTHONPATH=src python3 -m unittest discover -s tests_navigateur -v
 ```
 
+Les captures du manuel se refont avec
+`PYTHONPATH=src python3 tests_navigateur/captures.py`, à relancer quand une page
+change d'aspect.
+
 Toute modification du comportement d'une page web mérite d'y être couverte : les
 tests de `tests/` ne voient pas ce que les pages affichent.
 
@@ -72,8 +76,7 @@ est dérivée automatiquement du tag git le plus proche par
 git tag v0.1.3
 git push --tags
 ```
-`build.yml` et `docs.yml` s'occupent du reste (voir `README.md`, section
-"Publication").
+`build.yml` et `docs.yml` s'occupent du reste (voir *Publication* plus bas).
 
 **Piège à connaître** : `setuptools_scm` a besoin de l'historique complet du
 dépôt (tags compris) pour fonctionner -- un clone superficiel
@@ -144,6 +147,52 @@ n'a ainsi jamais été déployé avant lui, éliminant le conflit à la racine.
 dernier commit de `main`, seulement la dernière version taguée -- voir
 la note correspondante sur {doc}`../index`.
 ```
+
+## Publication (pour les mainteneurs)
+
+Trois workflows GitHub Actions couvrent toute la chaîne, organisés par
+type de production plutôt que par outil : `test.yml` (lint + tests),
+`docs.yml` (doc Sphinx : construction, publication GitHub Pages,
+archivage sur Release), `build.yml` (paquet Python + exécutables
+PyInstaller).
+
+- **TestPyPI** (essai avant publication réelle) : publication automatique
+  via `.github/workflows/build.yml` (job `publish-testpypi`) à chaque push
+  sur `main`/`master` qui touche au code. La version est dérivée
+  automatiquement du tag git le plus proche par `setuptools_scm` (voir
+  `pyproject.toml`) : sur un commit qui n'est pas exactement un tag, elle
+  inclut le nombre de commits depuis ce tag (ex. `0.1.3.dev4`), donc
+  jamais de conflit de version sur TestPyPI, sans bricolage manuel.
+  Configuration ponctuelle sur
+  [test.pypi.org/manage/account/publishing](https://test.pypi.org/manage/account/publishing/)
+  -- **compte séparé de pypi.org**, à créer indépendamment sur
+  [test.pypi.org](https://test.pypi.org). Le champ "Workflow name" doit
+  être `build.yml`.
+
+  Pour installer une version publiée sur TestPyPI et vérifier qu'elle
+  fonctionne avant de publier pour de vrai :
+
+  ```bash
+  pip install --index-url https://test.pypi.org/simple/ \
+              --extra-index-url https://pypi.org/simple/ \
+              fletchtime
+  ```
+
+  Le `--extra-index-url` vers le vrai PyPI est nécessaire : TestPyPI ne
+  contient que les paquets qu'on y a explicitement publiés, pas leurs
+  dépendances -- sans ça, l'installation échouerait en
+  cherchant `websockets` sur TestPyPI où il n'existe pas.
+
+- **PyPI** (`pip install fletchtime`) : publication automatique via
+  `.github/workflows/build.yml` (job `publish-pypi`, Trusted Publishing
+  OIDC, sans jeton API) à chaque push d'un tag `vX.Y.Z`. Configuration ponctuelle
+  nécessaire sur
+  [pypi.org/manage/account/publishing](https://pypi.org/manage/account/publishing/)
+  -- le champ "Workflow name" doit être `build.yml` (voir les commentaires
+  en tête du fichier de workflow). À faire une fois que les essais sur
+  TestPyPI sont concluants : contrairement à TestPyPI, un numéro de
+  version publié sur PyPI ne peut plus jamais être réutilisé ni supprimé.
+- **Exécutables** : construits au même moment et joints à la Release GitHub.
 
 ## Options de la ligne de commande (mode terminal)
 
@@ -244,8 +293,8 @@ Voir {doc}`../architecture` pour le détail complet. En résumé :
 - Pas de dépendance ajoutée à la légère : toute nouvelle dépendance doit
   fonctionner de façon fiable sur Pydroid 3 (Android). En cas de doute,
   privilégier la stdlib ou un fallback pur Python.
-- Docstrings en anglais dans le code (`src/`), commentaires utilisateur
-  (fichiers TOML, README destinés au club) en français.
+- Tout en français, docstrings comprises. Une partie de `engine/` et `server/`
+  garde ses anciennes docstrings en anglais.
 - Un test qui échoue avant livraison n'est pas un problème -- c'est le
   système qui fonctionne. Ne pas contourner un test qui échoue sans
   comprendre pourquoi.
@@ -396,9 +445,9 @@ retombe sur le thème intégré tel quel plutôt que de planter.
 ```
 
 ```{note}
-**Fenêtre graphique et tests** : `fletchtime.gui` n'a pas pu être testé
-visuellement (aucun affichage graphique disponible dans l'environnement où
-ce module a été écrit). Ce qui est testé pour de vrai, c'est la logique
+**Fenêtre graphique et tests** : `fletchtime.gui` se vérifie à la main, sur un vrai
+écran ou avec `Xvfb` : aucun test automatique ne l'ouvre. Ce qui est testé, c'est la
+logique
 qu'elle pilote : `fletchtime.runtime.ServerRuntime` (voir
 `tests/test_runtime.py` -- démarrage, requête HTTP réelle, arrêt propre,
 port libéré, redémarrage). Si tu modifies `fletchtime/gui.py`, un
@@ -438,6 +487,6 @@ dédié.
 
 ```{note}
 La publication automatique de cette doc sur GitHub Pages est déjà en place
-(`.github/workflows/docs.yml`) -- voir le README à la racine du dépôt pour
-l'activer (une seule fois, côté réglages GitHub).
+(`.github/workflows/docs.yml`) -- à activer une seule fois dans
+*Settings → Pages → Source : "GitHub Actions"*.
 ```

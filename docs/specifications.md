@@ -152,8 +152,5 @@ explicite).
   non nécessaire pour ce club, mais l'architecture ne l'exclut pas.
 - Gestion des scores / feuilles de marque (hors sujet chronométrage).
 - Accès distant hors réseau local (pas de cloud, tout fonctionne sans Internet).
-- Authentification sur le serveur WebSocket (n'importe qui sur le même WiFi
-  peut actuellement envoyer des commandes de contrôle) — noté en backlog,
-  voir `docs/roadmap.md`.
-- Exécutable autoporteur (Windows/Mac/Linux) et web app installable (PWA) —
-  idées notées en backlog, pas encore programmées dans une étape.
+- Chiffrement (HTTPS) : adapté à un réseau local de confiance, voir `SECURITY.md`.
+- Exécutable macOS et application installable (PWA) : voir `docs/roadmap.md`.

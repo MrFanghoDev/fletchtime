@@ -370,6 +370,11 @@
               onclick="startFlint()">▶ Démarrer Flint</button>
           </div>
         </div>
+        <div class="field-group">
+          <button class="btn-quiet" id="start-training-btn" data-i18n="startTraining"
+            onclick="send({action:'start_training'})">Match d'entraînement (2 volées courtes)</button>
+          <div class="goto-hint" data-i18n="startTrainingHint"></div>
+        </div>
       </div>
     </details>
 
@@ -851,6 +856,7 @@
         const matchIsRunning = hasMatch && !data.state.finished;
         document.getElementById("start-indoor-btn").disabled = matchIsRunning;
         document.getElementById("start-flint-btn").disabled = matchIsRunning;
+        document.getElementById("start-training-btn").disabled = matchIsRunning;
 
         // Stop/Pause/Reprendre n'ont de sens que pendant un match actif ;
         // Recommencer reste utile même après la fin (relance depuis le début).

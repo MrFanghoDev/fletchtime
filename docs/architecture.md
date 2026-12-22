@@ -72,7 +72,9 @@ granularité de l'ordonnanceur est plus grossière que sous Linux). Voir
     "distance_label": "20 yards",
     "target_image": "assets/targets/indoor_recurve.svg",
     "target_image_2": "assets/targets/indoor_compound.svg",
-    "finished": false
+    "finished": false,
+    "paused": false,
+    "orange_threshold": 30.0
   },
   "message": null,
   "language": "fr",
@@ -83,7 +85,12 @@ granularité de l'ordonnanceur est plus grossière que sous Linux). Voir
   "phase_colors": {
     "red": "#7f1d1d", "orange": "#b45309", "green": "#14532d",
     "pause": "#374151", "emergency": "#dc2626"
-  }
+  },
+  "countdown_tick_seconds": 5,
+  "auth_required": false,
+  "goto_bounds": {"units": [1, 2], "max_end": 6, "turns": ["A-B", "C-D"], "walkup_end": null, "max_arrow": 0},
+  "undo_action": null,
+  "config_errors": {}
 }
 ```
 
@@ -190,7 +197,7 @@ décompte ne démarre qu'au `next()` suivant. Quand aucune pause ne précède
 l'étape, le décompte démarre directement : la toute première étape du match,
 les flèches 2 à 4 du walk-up Flint, et le **second relais d'une même volée
 Indoor** (pas de pause entre A-B et C-D, voir plus haut). `goto` efface aussi
-les états « terminé » et « urgence ». Une cible absente lève `ValueError`.
+l'état « terminé » ; il est refusé pendant une urgence. Une cible absente lève `ValueError`.
 
 Ce qui existe réellement dans le match en cours est décrit par
 `MatchEngine.goto_bounds()` (calculé une fois à la construction, la séquence
@@ -219,16 +226,19 @@ connecté » (socket fermé) ou « pas de réponse » après 3 s.
 
 ## Configuration (TOML)
 
-`src/fletchtime/server/config_store.py` charge/sauvegarde trois fichiers :
+`src/fletchtime/server/config_store.py` charge/sauvegarde les réglages :
 
 - `config/indoor.toml`, `config/flint.toml` : tous les réglages de chaque
   mode (temps, distances, nombre de volées/flèches, images de cible, ordre
   des relais par défaut). Chargés à chaque démarrage de match (pas mis en
   cache), donc un changement via `config.html` prend effet dès le prochain
   match sans redémarrer le serveur.
-- `config/app.toml` : réglages globaux non liés à un mode (actuellement, le
-  pack de sons actif). Pris en compte **immédiatement** sur tous les écrans
+- `config/app.toml` : réglages globaux non liés à un mode (pack de sons,
+  durée du décompte sonore, couleurs). Pris en compte **immédiatement** sur tous les écrans
   déjà connectés (contrairement à `indoor.toml`/`flint.toml`).
+
+- `config/auth.toml` (mot de passe) et `config/gui.toml` (fenêtre et ports) :
+  propres à une installation, jamais versionnés.
 
 Un champ non reconnu dans un fichier TOML est ignoré silencieusement (pas
 d'erreur bloquante) ; un fichier absent retombe sur les valeurs par défaut du
@@ -463,6 +473,17 @@ et la palette (le test de dérive de thème la couvre).
 - **Plein écran** par l'API Fullscreen (icône SVG, pas un glyphe de police ; bouton
   masqué si l'API manque, par exemple sur iPhone -- non vérifié sur ce matériel)
   et écran maintenu allumé (Wake Lock). Aucun son (les écrans de tir ont les leurs).
+
+## Match d'entraînement
+
+L'action `start_training` lance un Indoor de deux volées courtes
+(`CONFIG_ENTRAINEMENT`), sans lire ni modifier les réglages du club. Elle est
+ignorée si un match est en cours. Les écrans affichent « ENTRAÎNEMENT » à la place du
+titre (`active_mode` vaut `training`). C'est le support de `learn.html`, la page
+d'apprentissage.
+
+`/api/version` donne aussi `lan_ip`, l'adresse de cet appareil sur le réseau : les
+pages d'accueil et d'apprentissage l'affichent pour la taper sur les tablettes.
 
 ## Sécurité des appuis et Annuler (issue #22)
 
@@ -810,7 +831,7 @@ affichent bien la même slide.
 
 ## Découverte du port WebSocket côté client
 
-`display.html` et `control.html` ne connaissent pas à l'avance le port
+Les pages ne connaissent pas à l'avance le port
 WebSocket à utiliser : depuis que les ports sont devenus modifiables
 (voir la fenêtre graphique et `config/gui.toml`, pensé pour plusieurs
 salles de compétition sur un même PC), le coder en dur côté client

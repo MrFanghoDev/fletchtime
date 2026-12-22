@@ -216,6 +216,22 @@ class TestScenario(unittest.TestCase):
         self.chrome.find_element(By.ID, "root").click()
         self.attendre(f"return {bandeau} === 'none'")
 
+    def test_apprentissage_et_match_d_entrainement(self) -> None:
+        self.chrome.get(f"http://127.0.0.1:{self.http}/learn.html")
+        cases = self.chrome.find_elements(By.CSS_SELECTOR, "[data-step]")
+        self.assertGreater(len(cases), 15)
+        self.assertEqual(self.js("return [...document.querySelectorAll('[data-i18n]')]"
+                                 ".filter((e) => !e.textContent.trim()).length"), 0)  # fmt: skip
+        cases[0].click()
+        self.chrome.refresh()
+        self.assertTrue(self.js("return document.querySelector('[data-step]').checked"))
+        self.js("resetSteps()")
+        self.ouvrir("control.html")
+        self.appuyer("start-training-btn")
+        self.ouvrir("display.html?lane=1")
+        self.attendre("return eventTitleBannerEl.textContent === 'ENTRAÎNEMENT'")
+        self.assertEqual(self.js("return lastPayload.state.total_ends"), 2)
+
     def test_page_etrangere_refusee(self) -> None:
         class Muet(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *_args) -> None:

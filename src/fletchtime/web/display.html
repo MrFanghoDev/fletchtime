@@ -520,7 +520,8 @@
       renderSoundHint();
     }
 
-    eventTitleBannerEl.textContent = payload.event_title || "";
+    eventTitleBannerEl.textContent = payload.active_mode === "training"
+      ? t(currentLanguage, "trainingBadge") : payload.event_title || "";
 
     if (payload.sound_pack && payload.sound_pack !== currentSoundPack) {
       currentSoundPack = payload.sound_pack;

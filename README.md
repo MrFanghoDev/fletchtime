@@ -11,6 +11,9 @@ Logiciel open source de gestion du temps pour compétitions d'archerie FFTL
 (Indoor et Flint), pensé pour être simple à déployer sur un réseau local
 multi-écrans et à paramétrer sans compétences techniques.
 
+**Première fois ?** Installe-le, puis ouvre « Apprendre en 15 minutes » depuis la
+page d'accueil de l'application.
+
 Se lance avec une fenêtre graphique (démarrage/arrêt du serveur, liens
 rapides vers les pages, journal réseau) sur toutes les plateformes, y
 compris Pydroid 3. Ajoute `--headless` pour retrouver l'ancien mode
@@ -46,7 +49,7 @@ Sans passer par PyPI (depuis un clone du dépôt) :
 
 ```bash
 git clone https://github.com/MrFanghoDev/fletchtime.git && cd fletchtime
-pip install websockets     # ou : pip install -e .
+pip install -e .
 python run_server.py       # raccourci équivalent à `python -m fletchtime`
 ```
 
@@ -78,8 +81,8 @@ attendant.
 
 Chaque Release inclut aussi `FletchTime-<version>-docs.tar.gz` : la
 documentation technique (Sphinx) telle qu'elle était pour ce tag précis --
-contrairement à la version publiée sur GitHub Pages (toujours celle de
-`main`), utile pour consulter la doc correspondant exactement à une
+contrairement à la version publiée sur GitHub Pages (toujours la dernière
+version publiée), utile pour consulter la doc correspondant exactement à une
 version installée. Décompresse et ouvre `index.html`.
 
 Le wheel et le sdist (`fletchtime-<version>-py3-none-any.whl`,
@@ -159,93 +162,20 @@ fil du développement -- voir [REMERCIEMENTS.md](REMERCIEMENTS.md).
 Une faille de sécurité à signaler ? Voir [SECURITY.md](SECURITY.md) --
 pas d'Issue publique pour ça.
 
-## Qualité continue
-
-Chaque push et pull request déclenche `.github/workflows/test.yml` :
-formatage/lint (Black + Ruff -- corrigés et recommités automatiquement sur
-un push direct, juste vérifiés sur une pull request) puis la suite de
-tests complète. Aucune dépendance externe nécessaire pour les tests,
-`websockets` compris (voir `docs/dev-guide/index.md`).
-
-En local :
-
-```bash
-pip install -e ".[dev]"
-black src tests demo.py run_server.py run_tests.py
-ruff check --fix src tests demo.py run_server.py run_tests.py
-python -m unittest discover -s tests -v
-```
-
-## Publication (pour les mainteneurs)
-
-Trois workflows GitHub Actions couvrent toute la chaîne, organisés par
-type de production plutôt que par outil : `test.yml` (lint + tests),
-`docs.yml` (doc Sphinx : construction, publication GitHub Pages,
-archivage sur Release), `build.yml` (paquet Python + exécutables
-PyInstaller).
-
-- **TestPyPI** (essai avant publication réelle) : publication automatique
-  via `.github/workflows/build.yml` (job `publish-testpypi`) à chaque push
-  sur `main`/`master` qui touche au code. La version est dérivée
-  automatiquement du tag git le plus proche par `setuptools_scm` (voir
-  `pyproject.toml`) : sur un commit qui n'est pas exactement un tag, elle
-  inclut le nombre de commits depuis ce tag (ex. `0.1.3.dev4`), donc
-  jamais de conflit de version sur TestPyPI, sans bricolage manuel.
-  Configuration ponctuelle sur
-  [test.pypi.org/manage/account/publishing](https://test.pypi.org/manage/account/publishing/)
-  -- **compte séparé de pypi.org**, à créer indépendamment sur
-  [test.pypi.org](https://test.pypi.org). Le champ "Workflow name" doit
-  être `build.yml`.
-
-  Pour installer une version publiée sur TestPyPI et vérifier qu'elle
-  fonctionne avant de publier pour de vrai :
-
-  ```bash
-  pip install --index-url https://test.pypi.org/simple/ \
-              --extra-index-url https://pypi.org/simple/ \
-              fletchtime
-  ```
-
-  Le `--extra-index-url` vers le vrai PyPI est nécessaire : TestPyPI ne
-  contient que les paquets qu'on y a explicitement publiés, pas leurs
-  dépendances (ici, `websockets`) -- sans ça, l'installation échouerait en
-  cherchant `websockets` sur TestPyPI où il n'existe pas.
-
-- **PyPI** (`pip install fletchtime`) : publication automatique via
-  `.github/workflows/build.yml` (job `publish-pypi`, Trusted Publishing
-  OIDC, sans jeton API) à chaque Release GitHub. Configuration ponctuelle
-  nécessaire sur
-  [pypi.org/manage/account/publishing](https://pypi.org/manage/account/publishing/)
-  -- le champ "Workflow name" doit être `build.yml` (voir les commentaires
-  en tête du fichier de workflow). À faire une fois que les essais sur
-  TestPyPI sont concluants : contrairement à TestPyPI, un numéro de
-  version publié sur PyPI ne peut plus jamais être réutilisé ni supprimé.
-- **Exécutables** : voir section 2 ci-dessus.
-
 ## Documentation
 
-Il y a **deux documentations distinctes**, pour deux publics différents :
-
-- **Manuel utilisateur** (`manual.html`) : pour le DOS et les bénévoles du
-  club. Servi localement par FletchTime lui-même (ouvre "Manuel utilisateur"
-  depuis la page d'accueil de l'application) — fonctionne sans connexion
-  Internet, comme le reste de l'outil.
-- **Documentation développeur** (`docs/`, Sphinx + MyST) : specs, architecture,
-  plan de développement, guide de contribution. En local :
+- **Apprendre en 15 minutes** et **manuel utilisateur** : dans l'application,
+  depuis sa page d'accueil. Fonctionnent sans Internet.
+- **Découvrir FletchTime pour son club** :
+  [premier-club](https://mrfanghodev.github.io/fletchtime/premier-club.html).
+- **Documentation développeur** :
+  [mrfanghodev.github.io/fletchtime](https://mrfanghodev.github.io/fletchtime/)
+  (dernière version publiée), sources dans `docs/`. En local :
 
   ```bash
-  pip install -e ".[docs]"      # ou : pip install -r docs/requirements.txt
+  pip install -e ".[docs]"
   sphinx-build -b html docs docs/_build/html
   ```
 
-  Ouvrir ensuite `docs/_build/html/index.html` dans un navigateur.
-
-  Elle est aussi publiée automatiquement sur **GitHub Pages** à chaque push sur
-  `main` (voir `.github/workflows/docs.yml`). Configuration à faire une seule
-  fois sur GitHub : *Settings → Pages → Source : "GitHub Actions"*.
-
-## État du projet
-
-Étapes 1 à 5 terminées (moteur de séquencement, serveur temps réel, affichage,
-interface de contrôle, son) — étape 6 en cours (documentation, packaging). Voir
-`docs/roadmap.md` pour le détail du plan de développement par étapes.
+  Tests, outils et publication d'une version : voir le
+  [guide développeur](docs/dev-guide/index.md).
