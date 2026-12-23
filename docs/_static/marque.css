@@ -1,0 +1,7 @@
+/* Fin du nom en jaune, comme sur les pages d'accueil des applications.
+ * Valeurs de --gold, à garder identiques à fletchapps/theme.css. */
+.marque { color: #a8781f; }
+body[data-theme="dark"] .marque { color: #d1a13d; }
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) .marque { color: #d1a13d; }
+}

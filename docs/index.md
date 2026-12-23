@@ -9,7 +9,7 @@
 [![Tests](https://github.com/MrFanghoDev/fletchtime/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/MrFanghoDev/fletchtime/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/fletchtime)](https://pypi.org/project/fletchtime/)
 
-# FletchTime
+# Fletch[Time]{.marque}
 
 Logiciel de gestion du temps pour compétitions d'archerie FFTL (Indoor et Flint),
 open source, développé pour un usage club puis partagé avec la fédération.

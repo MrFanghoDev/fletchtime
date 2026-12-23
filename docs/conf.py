@@ -70,6 +70,7 @@ templates_path = ["_templates"]
 
 html_theme = "furo"  # thème moderne, responsive, lisible sur mobile
 html_static_path = ["_static"]
+html_css_files = ["marque.css"]
 html_title = f"FletchTime {release} — Documentation"
 html_logo = "_static/logo.svg"
 html_favicon = "_static/logo.svg"
