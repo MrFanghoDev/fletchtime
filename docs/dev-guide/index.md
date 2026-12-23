@@ -186,7 +186,18 @@ Voir {doc}`../architecture` pour le détail complet. En résumé :
   doivent rester modifiables, jamais embarquées dans le paquet lui-même.
 - `config/` : fichiers TOML lus/écrits par `config_store.py`, même logique
   que `web/assets/` (répertoire courant, pas dans le paquet).
-- `docs/` : cette documentation (Sphinx + MyST).
+- `docs/` : cette documentation (Sphinx + MyST). Elle a deux publics, **à ne pas
+  mélanger** : « Utiliser FletchTime » (sans jargon ni commande inutile) et
+  « Développer FletchTime ». Le manuel en ligne est copié de
+  `src/fletchtime/web/manual.html` à la construction (`docs/conf.py`) : c'est ce
+  fichier-là qu'il faut modifier.
+
+### Réutiliser seulement le moteur
+
+```python
+from fletchtime.engine import IndoorMode, IndoorConfig, MatchEngine
+engine = MatchEngine(IndoorMode(IndoorConfig()))
+```
 
 ## Comment ajouter un nouveau mode de tir (`ShootingMode`)
 

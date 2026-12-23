@@ -38,7 +38,7 @@ matériel spécialisé à acheter.
 
 :::{grid-item-card} 🔌 Résiste aux coupures et aux plantages
 Les écrans continuent de décompter pendant une coupure courte, puis se
-recalent seuls -- voir {doc}`architecture` pour le détail technique.
+recalent seuls.
 :::
 
 ::::
@@ -50,14 +50,12 @@ recalent seuls -- voir {doc}`architecture` pour le détail technique.
 - Un réseau WiFi local reliant cet appareil et les écrans.
 - Des écrans pour l'affichage : tablettes, téléphones, ou même un vieux
   moniteur relié à un PC secondaire.
-- Aucune compétence technique nécessaire pour l'usage courant -- voir
-  plus bas si l'installation elle-même te semble intimidante.
+- Aucune compétence technique particulière.
 
 ## Premiers pas
 
-1. **Installer** : plusieurs façons possibles selon le matériel -- voir le
-   [README](https://github.com/MrFanghoDev/fletchtime#installation)
-   pour le détail de chacune.
+1. **Installer** : un fichier à télécharger et à décompresser -- voir
+   {doc}`user-guide/installation`.
 2. **Premier lancement** : une fenêtre s'ouvre avec les adresses à
    utiliser depuis les autres appareils du réseau.
 3. **Ouvrir la page de contrôle** depuis l'appareil hôte ou n'importe
@@ -70,9 +68,8 @@ recalent seuls -- voir {doc}`architecture` pour le détail technique.
    imprimer pour le jour du concours.
 
 Une fois ces cinq étapes passées une fois, le pilotage d'un vrai
-concours se résume à quelques clics : voir le manuel utilisateur
-intégré à l'application (accessible depuis sa page d'accueil) pour le
-détail de chaque réglage et bouton.
+concours se résume à quelques clics. Le détail de chaque réglage et bouton
+est dans le manuel, sur ce site ({doc}`user-guide/index`) et dans l'application.
 
 ## Peut-on lui faire confiance
 
@@ -100,8 +97,7 @@ Question légitime avant de l'utiliser en compétition officielle :
 :gutter: 3
 
 :::{grid-item-card} 📖 Usage au quotidien
-Réglages, pilotage d'un match : le manuel utilisateur intégré à
-l'application, accessible depuis sa page d'accueil une fois installée.
+Installation, réglages, pilotage d'un match : le {doc}`user-guide/index`.
 :::
 
 :::{grid-item-card} 🐛 Un bug, une question
@@ -114,7 +110,7 @@ Code, documentation, idée -- voir
 :::
 
 :::{grid-item-card} 🔧 Fonctionnement technique
-Le reste de cette documentation : {doc}`specifications`, {doc}`architecture`.
+Le {doc}`dev-guide/index`.
 :::
 
 ::::

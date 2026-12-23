@@ -1,8 +1,10 @@
 # Configuration file for the Sphinx documentation builder.
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import shutil
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
+from pathlib import Path
 
 project = "FletchTime"
 copyright = "2026, Les Aigles 77 / Archers Libres de Fontaine le Port"
@@ -71,3 +73,28 @@ html_static_path = ["_static"]
 html_title = f"FletchTime {release} — Documentation"
 html_logo = "_static/logo.svg"
 html_favicon = "_static/logo.svg"
+
+# -- Manuel utilisateur -------------------------------------------------------
+# Le manuel de l'application est publié tel quel dans manuel/ : une seule
+# source, donc jamais de version en ligne en retard (fletchapps#11).
+_WEB = Path(__file__).resolve().parent.parent / "src" / "fletchtime" / "web"
+
+
+def _publier_manuel(app, exception):
+    if exception or app.builder.name != "html":
+        return
+    cible = Path(app.outdir) / "manuel"
+    cible.mkdir(exist_ok=True)
+    page = (_WEB / "manual.html").read_text(encoding="utf-8")
+    # Ici, "l'accueil" est le guide utilisateur, pas celui de l'application.
+    if 'href="index.html"' not in page:
+        raise RuntimeError("Lien de retour introuvable dans manual.html")
+    page = page.replace('href="index.html"', 'href="../user-guide/index.html"')
+    (cible / "manual.html").write_text(page, encoding="utf-8")
+    for nom in ("i18n.js", "theme.js", "logo.svg"):
+        shutil.copyfile(_WEB / nom, cible / nom)
+    shutil.copytree(_WEB / "screenshots", cible / "screenshots", dirs_exist_ok=True)
+
+
+def setup(app):
+    app.connect("build-finished", _publier_manuel)

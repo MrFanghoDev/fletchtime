@@ -28,7 +28,7 @@ options -- notamment `-v`/`--verbose` et `-d`/`--debug` (plus de détail
 dans le journal), et `--http-port`/`--ws-port` pour remplacer les ports
 configurés le temps d'un seul lancement (ex. plusieurs salles de
 compétition sur un même PC via un script, sans dossier séparé par salle
--- voir plus bas pour l'approche par copie de dossier).
+-- voir plus bas).
 
 ## Installation
 
@@ -132,26 +132,8 @@ engine = MatchEngine(IndoorMode(IndoorConfig()))
 
 ## Plusieurs salles de compétition sur un même PC
 
-Chaque installation de FletchTime (dossier `pip install`, ou dossier de
-l'exécutable autoporteur) fait tourner **une seule salle** -- son propre
-match, sa propre urgence, sa propre config. Pour plusieurs salles en
-parallèle sur le même PC :
-
-1. **Copie le dossier FletchTime une fois par salle** (ex. `salle-A/`,
-   `salle-B/`) -- ça isole automatiquement `config/` (temps de tir,
-   urgence...), les journaux, et l'instantané de récupération après
-   plantage : chaque copie a sa propre urgence, indépendante des autres.
-2. Dans la fenêtre de chaque copie, section **Ports (HTTP/WS)** : donne
-   des ports différents à chaque salle (ex. salle A garde `8000`/`8765`
-   par défaut, salle B passe à `8001`/`8766`) -- **Appliquer** redémarre
-   le serveur automatiquement si besoin.
-3. Lance chaque copie séparément. Les écrans de chaque salle se
-   connectent à l'adresse (IP + port) affichée dans la fenêtre de leur
-   salle respective.
-
-**Windows** : le pare-feu autorise généralement par chemin d'exécutable --
-avec des copies de dossier séparées, prévoir de valider l'alerte une fois
-par copie au premier lancement.
+Une copie du dossier par salle, avec des ports différents :
+[marche à suivre](https://mrfanghodev.github.io/fletchtime/user-guide/plusieurs-salles.html).
 
 ## Contribuer
 
@@ -167,13 +149,15 @@ pas d'Issue publique pour ça.
 
 ## Documentation
 
-- **Apprendre en 15 minutes** et **manuel utilisateur** : dans l'application,
-  depuis sa page d'accueil. Fonctionnent sans Internet.
+- **Pour l'utiliser** :
+  [guide utilisateur](https://mrfanghodev.github.io/fletchtime/user-guide/index.html),
+  avec l'installation et le manuel. Le manuel et « Apprendre en 15 minutes » sont
+  aussi dans l'application, sans Internet.
 - **Découvrir FletchTime pour son club** :
   [premier-club](https://mrfanghodev.github.io/fletchtime/premier-club.html).
-- **Documentation développeur** :
-  [mrfanghodev.github.io/fletchtime](https://mrfanghodev.github.io/fletchtime/)
-  (dernière version publiée), sources dans `docs/`. En local :
+- **Pour y contribuer** :
+  [guide développeur](https://mrfanghodev.github.io/fletchtime/dev-guide/index.html),
+  sources dans `docs/`. En local :
 
   ```bash
   pip install -e ".[docs]"

@@ -14,28 +14,56 @@
 Logiciel de gestion du temps pour compétitions d'archerie FFTL (Indoor et Flint),
 open source, développé pour un usage club puis partagé avec la fédération.
 
-Cette documentation couvre le fonctionnement interne de FletchTime :
-spécifications fonctionnelles, architecture technique, plan de
-développement, guide de contribution, et référence de l'API Python
-générée depuis le code. Pour un guide d'utilisation côté club (premier
-lancement, configuration d'un concours, pilotage d'un match...), voir le
-manuel utilisateur intégré à l'application elle-même (accessible depuis sa
-page d'accueil, pas ici) -- voir {doc}`user-guide/index`.
+::::{grid} 1 2 2 2
+:gutter: 3
+
+:::{grid-item-card} 🏹 Je veux l'utiliser
+:link: user-guide/index
+:link-type: doc
+
+Installer, connecter les écrans, conduire un concours. Aucune connaissance technique
+nécessaire.
+:::
+
+:::{grid-item-card} 🔧 Je veux y contribuer
+:link: dev-guide/index
+:link-type: doc
+
+Lancer le code et les tests, comprendre l'architecture, ajouter un mode, publier.
+:::
+
+::::
+
+Première visite ? {doc}`premier-club` présente FletchTime en une page.
 
 ```{toctree}
 :hidden:
 :maxdepth: 2
-:caption: Contenu
+:caption: Utiliser FletchTime
 
 premier-club
+user-guide/index
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 2
+:caption: Développer FletchTime
+
+dev-guide/index
 specifications
 architecture
-roadmap
-remerciements
-user-guide/index
-dev-guide/index
-dev-guide/historique
 api-reference
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+:caption: Le projet
+
+roadmap
+dev-guide/historique
+remerciements
 ```
 
 ## En bref
@@ -54,13 +82,11 @@ de pas de tir.
 :::
 
 :::{grid-item-card} 🏹 Modes supportés
-Indoor et Flint (IFAA / FFTL), extensible à d'autres -- voir
-{doc}`dev-guide/index`.
+Indoor et Flint (IFAA / FFTL).
 :::
 
 :::{grid-item-card} 🎯 Objectif
-Simple à paramétrer pour un non-développeur, simple à étendre pour un
-développeur.
+Se préparer et se piloter sans compétence technique.
 :::
 
 ::::
@@ -72,15 +98,9 @@ développeur.
   [github.com/MrFanghoDev/fletchtime/releases](https://github.com/MrFanghoDev/fletchtime/releases)
 
 ```{note}
-Cette documentation en ligne correspond à la dernière **version publiée**
-(dernier tag) -- elle ne se met plus à jour à chaque commit de `main`
-(voir {doc}`dev-guide/historique` pour pourquoi : GitHub Pages ignore un
-second déploiement pour un commit déjà déployé, ce qui posait justement
-problème quand la doc se reconstruisait à chaque push). **La
-documentation correspondant exactement à une version précédente est
-disponible dans chaque Release GitHub**, sous forme d'archive
-téléchargeable : ouvre la Release voulue (ex. `v0.1.2`), télécharge
-`FletchTime-v0.1.2-docs.tar.gz`, décompresse-la, puis ouvre `index.html`.
+Ce site correspond à la dernière **version publiée**. La documentation d'une version
+précédente est jointe à sa Release GitHub : télécharge
+`FletchTime-<version>-docs.tar.gz`, décompresse-la, puis ouvre `index.html`.
 ```
 
 ---
